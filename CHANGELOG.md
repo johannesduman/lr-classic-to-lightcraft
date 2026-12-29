@@ -22,6 +22,8 @@ The first release is 0.1.0.
 - Desktop window: a run that could not be saved to the history is said in the
   Log instead of vanishing silently; `gui.json` no longer collects an empty
   path-mapping entry for every catalog shown.
+- Development settings texts with decimal (`\ddd`) or line-break escapes in
+  a string are read as Lua reads them.
 
 ### Security
 

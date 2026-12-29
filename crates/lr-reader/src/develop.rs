@@ -475,43 +475,64 @@ impl<'a> Parser<'a> {
             .bump()
             .filter(|b| matches!(b, b'"' | b'\''))
             .ok_or_else(|| self.error("expected a quoted string"))?;
-        let mut out = String::new();
+        // Bytes, not characters: `\ddd` escapes may spell one UTF-8
+        // character byte by byte.
+        let mut out = Vec::new();
         loop {
             let byte = self
                 .bump()
                 .ok_or_else(|| self.error("unterminated string"))?;
             if byte == quote {
-                return Ok(out);
+                return String::from_utf8(out)
+                    .map_err(|_| self.error("escapes in string are not valid UTF-8"));
             }
-            if byte == b'\\' {
-                let escaped = self
-                    .bump()
-                    .ok_or_else(|| self.error("unterminated escape"))?;
-                match escaped {
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
-                    b'\\' => out.push('\\'),
-                    b'"' => out.push('"'),
-                    b'\'' => out.push('\''),
-                    other if other.is_ascii() => {
-                        // Unknown escapes keep both bytes, as Lua would.
-                        out.push('\\');
-                        out.push(other as char);
-                    }
-                    _ => return Err(self.error("invalid escape in string")),
-                }
+            if byte != b'\\' {
+                out.push(byte);
                 continue;
             }
-            // Copy one complete UTF-8 character. The input is a `&str`, so
-            // taking the first character of the remaining slice is safe.
-            let rest = &self.text[self.pos - 1..];
-            let character = rest
-                .chars()
-                .next()
-                .ok_or_else(|| self.error("unterminated string"))?;
-            out.push(character);
-            self.pos += character.len_utf8() - 1;
+            let escaped = self
+                .bump()
+                .ok_or_else(|| self.error("unterminated escape"))?;
+            match escaped {
+                b'a' => out.push(0x07),
+                b'b' => out.push(0x08),
+                b'f' => out.push(0x0c),
+                b'n' => out.push(b'\n'),
+                b'r' => out.push(b'\r'),
+                b't' => out.push(b'\t'),
+                b'v' => out.push(0x0b),
+                b'\\' | b'"' | b'\'' => out.push(escaped),
+                // A backslash before a line break is a line break; `\r\n`
+                // and `\n\r` count as one.
+                b'\n' | b'\r' => {
+                    out.push(b'\n');
+                    let other = if escaped == b'\n' { b'\r' } else { b'\n' };
+                    if self.bytes.get(self.pos) == Some(&other) {
+                        self.pos += 1;
+                    }
+                }
+                // Up to three decimal digits name one byte.
+                b'0'..=b'9' => {
+                    let mut value = u32::from(escaped - b'0');
+                    for _ in 0..2 {
+                        let Some(digit) = self.bytes.get(self.pos).filter(|b| b.is_ascii_digit())
+                        else {
+                            break;
+                        };
+                        value = value * 10 + u32::from(digit - b'0');
+                        self.pos += 1;
+                    }
+                    let value = u8::try_from(value)
+                        .map_err(|_| self.error("escape in string is above 255"))?;
+                    out.push(value);
+                }
+                other if other.is_ascii() => {
+                    // Unknown escapes keep both bytes.
+                    out.push(b'\\');
+                    out.push(other);
+                }
+                _ => return Err(self.error("invalid escape in string")),
+            }
         }
     }
 }
@@ -2128,6 +2149,28 @@ mod tests {
         assert_eq!(develop.controls.get("light.exposure"), Some(&1.5));
         assert_eq!(develop.controls.get("light.contrast"), Some(&-2.0));
         assert_eq!(develop.controls.get("effects.dehaze"), Some(&100.0));
+    }
+
+    #[test]
+    fn decimal_and_line_break_escapes_are_read_as_lua_does() {
+        let profile = |text: &str| parse(text).camera_profile.unwrap();
+        assert_eq!(
+            profile(r#"s = { CameraProfile = "a\65\066b\1234" }"#),
+            "aABb{4"
+        );
+        // Two decimal escapes spell one UTF-8 character.
+        assert_eq!(profile(r#"s = { CameraProfile = "Gr\195\188n" }"#), "Grün");
+        for breaks in ["\\\n", "\\\r", "\\\r\n", "\\\n\r"] {
+            let text = format!("s = {{ CameraProfile = \"a{breaks}b\" }}");
+            assert_eq!(profile(&text), "a\nb", "{breaks:?}");
+        }
+        // Above one byte, and a lone byte that is not UTF-8.
+        for bad in [
+            r#"s = { CameraProfile = "\256" }"#,
+            r#"s = { CameraProfile = "\255" }"#,
+        ] {
+            assert!(parse_develop(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
