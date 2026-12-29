@@ -14,6 +14,11 @@ The first release is 0.1.0.
   LightCraft. In the desktop window, **Retry this photo** and **Overwrite
   with Lightroom state** in the Log now work.
 
+### Fixed
+
+- Empty lens blur, point colour, red eye and filter entries, which Lightroom
+  stores for unused tools, are no longer reported as unmapped develop fields.
+
 ### Security
 
 - Desktop window on Linux: update `zbus` to 5.19.1 (RUSTSEC-2026-0724, a
