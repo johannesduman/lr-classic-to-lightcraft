@@ -12,7 +12,7 @@ publish = false
 anyhow = "1"
 lc-writer = { path = "../lc-writer" }
 lr-reader = { path = "../lr-reader" }
-model = { path = "../model" }
+model = { package = "lr2lc-model", path = "../model" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

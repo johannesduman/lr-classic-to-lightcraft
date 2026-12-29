@@ -276,6 +276,92 @@ fn a_finished_dry_run_opens_its_log_with_filters_and_details() {
 }
 
 #[test]
+fn the_log_runs_one_photo_again() {
+    use lr2lc_core::PhotoSelector;
+    let w = world();
+    let mut h = harness(ready(&w), 1280.0);
+    h.run_steps(4);
+    h.get_by_label("Dry run (writes nothing)").click();
+    h.run_steps(2);
+    let result = dry_run(&w);
+    h.state_mut()
+        .host
+        .events
+        .push(Event::Done(Box::new(result)));
+    h.run_steps(4);
+    let (row, photo) = h
+        .state()
+        .app
+        .log
+        .data
+        .rows
+        .iter()
+        .enumerate()
+        .find_map(|(i, r)| Some((i, r.photo?)))
+        .unwrap();
+    for (status, label, overwrite) in [
+        (model::Status::Error, "Retry this photo", false),
+        (
+            model::Status::Conflict,
+            "Overwrite with Lightroom state",
+            true,
+        ),
+    ] {
+        let app = &mut h.state_mut().app;
+        app.tab = Tab::Log;
+        app.log.data.rows[row].status = status;
+        app.log.group_by_photo = false;
+        app.log.selected = Some(row);
+        h.run_steps(2);
+        h.get_by_label(label).click();
+        h.run_steps(2);
+        let job = h.state().host.started.last().unwrap().clone();
+        assert!(job.apply);
+        assert_eq!(job.photos, [PhotoSelector::Id(photo)]);
+        assert_eq!(!job.overwrite_photos.is_empty(), overwrite);
+        h.state_mut().app.run = None;
+    }
+    // Another library selected: the shown run is not repeated into it.
+    h.state_mut().app.settings.library.push_str("-other");
+    assert!(h.state().app.photo_run_blocked().is_some());
+}
+
+#[test]
+fn a_run_is_deleted_only_after_asking_and_a_lost_history_write_is_shown() {
+    let w = world();
+    let mut h = harness(ready(&w), 1280.0);
+    h.run_steps(4);
+    h.get_by_label("Dry run (writes nothing)").click();
+    h.run_steps(2);
+    let result = dry_run(&w);
+    h.state_mut()
+        .host
+        .events
+        .push(Event::Done(Box::new(result)));
+    h.run_steps(4);
+    h.state()
+        .app
+        .history_failed
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    h.run_steps(2);
+    h.get_by_label("A run could not be saved to the history; it is gone after a restart.");
+
+    h.get_by_label("Delete run").click();
+    h.run_steps(2);
+    h.get_by_label("Keep").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.log.records.len(), 1);
+    h.get_by_label("Delete run").click();
+    h.run_steps(2);
+    h.get_by_label("Delete").click();
+    h.run_steps(2);
+    let app = &h.state().app;
+    assert!(app.log.records.is_empty(), "{:?}", app.log.records);
+    assert!(app.log.data.rows.is_empty());
+    assert!(app.log.report_text.is_empty());
+}
+
+#[test]
 #[ignore = "needs a GPU; writes PNG renderings to LR2LC_RENDER_DIR"]
 fn render_screens() {
     let Some(dir) = std::env::var_os("LR2LC_RENDER_DIR").map(PathBuf::from) else {
@@ -586,7 +672,6 @@ fn a_stopped_transfer_is_not_shown_as_finished() {
     h.get_by_label("Transfer now").click();
     h.run_steps(2);
     let stopped = RunResult::failed(
-        true,
         lr2lc_core::ErrorKind::Stopped,
         "writing to LightCraft stopped: LightCraft has another library open".into(),
     );

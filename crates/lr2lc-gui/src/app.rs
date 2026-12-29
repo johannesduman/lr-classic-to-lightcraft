@@ -15,7 +15,7 @@ use crate::{log_view, running, transfer};
 use chrono::{DateTime, Local};
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
 use lr2lc_core::probe::Probe;
-use lr2lc_core::{ErrorKind, Phase};
+use lr2lc_core::{ErrorKind, Job, Phase, PhotoSelector};
 use model::{Stage, Status};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -124,6 +124,10 @@ pub struct LogState {
     pub copied: bool,
     pub saved: Option<Result<PathBuf, String>>,
     pub anonymize_save: bool,
+    /// The run whose deletion waits for confirmation.
+    pub confirm_delete: Option<String>,
+    /// Why a run could not be deleted.
+    pub delete_failed: Option<String>,
     /// The search field's id, to leave arrow keys to it while it has focus.
     pub search_id: Option<egui::Id>,
     /// The entries that pass the filters and, when grouped, their photos;
@@ -460,6 +464,24 @@ impl App {
         }
     }
 
+    /// Removes run `id` with its reports from the history and shows the
+    /// newest of the others.
+    pub fn delete_run(&mut self, id: &str) {
+        self.log.confirm_delete = None;
+        self.log.delete_failed = None;
+        if let Some(history) = &self.history
+            && let Err(e) = history.remove(id)
+        {
+            self.log.delete_failed = Some(e.to_string());
+            return;
+        }
+        self.log.records.retain(|r| r.id != id);
+        match self.log.records.first().map(|r| r.id.clone()) {
+            Some(next) => self.show_run(&next),
+            None => self.show_report("", LogData::default(), String::new(), String::new()),
+        }
+    }
+
     /// Shows run `id` in the Log.
     pub fn show_run(&mut self, id: &str) {
         let read = |anonymized: bool| {
@@ -516,18 +538,62 @@ impl App {
         self.log.cached_for = None;
         self.log.copied = false;
         self.log.saved = None;
+        // The list may be drawn later in this frame: its row numbers must
+        // be those of the new report.
+        self.log.refresh();
     }
 
     /// Starts a dry run or a transfer.
     pub fn start(&mut self, host: &mut dyn Host, apply: bool) {
-        let job = match self.settings.job(apply) {
-            Ok(job) => job,
-            Err(invalid) => {
-                self.problem = Some(invalid.text());
-                return;
+        match self.settings.job(apply) {
+            Ok(job) => self.start_job(host, job),
+            Err(invalid) => self.problem = Some(invalid.text()),
+        }
+    }
+
+    /// Why the run shown in the Log cannot be repeated for one of its
+    /// photos now; `None` when it can.
+    pub fn photo_run_blocked(&self) -> Option<&'static str> {
+        if self.is_running() {
+            return Some("A run is in progress.");
+        }
+        let shown = self.log.shown.as_deref();
+        let record = self
+            .log
+            .records
+            .iter()
+            .find(|r| Some(r.id.as_str()) == shown);
+        match record {
+            Some(r) if r.catalog == self.settings.catalog && r.library == self.settings.library => {
+                None
             }
-        };
+            _ => Some("This run used another catalog or library than the one selected now."),
+        }
+    }
+
+    /// Transfers one photo of the shown run, with the current settings;
+    /// with `overwrite` its Lightroom state wins over LightCraft's.
+    pub fn start_photo(&mut self, host: &mut dyn Host, photo: i64, overwrite: bool) {
+        if self.photo_run_blocked().is_some() {
+            return;
+        }
+        match self.settings.job(true) {
+            Ok(mut job) => {
+                job.photos = vec![PhotoSelector::Id(photo)];
+                if overwrite {
+                    job.overwrite_photos = job.photos.clone();
+                }
+                self.start_job(host, job);
+            }
+            Err(invalid) => self.problem = Some(invalid.text()),
+        }
+    }
+
+    fn start_job(&mut self, host: &mut dyn Host, job: Job) {
+        let apply = job.apply;
         self.problem = None;
+        self.history_failed
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         self.run = Some(RunState {
             kind: if apply { Kind::Transfer } else { Kind::DryRun },
             started: Local::now(),

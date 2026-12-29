@@ -1148,6 +1148,9 @@ fn map_table(
                 LuaValue::Text(_) => {}
                 _ => push_unmapped(&mut develop.unmapped, name),
             },
+            // Lightroom leaves these behind empty when the edit is not used.
+            "LensBlur" | "PointColors" | "RedEyeInfo" | "FilterList" if matches!(value, LuaValue::Table(inner) if inner.fields.is_empty()) =>
+                {}
             _ => push_unmapped(&mut develop.unmapped, name),
         }
     }
@@ -2349,6 +2352,28 @@ mod tests {
         assert!(develop.deferred);
         assert!(develop.controls.is_empty());
         assert_eq!(develop.unmapped, ["PointColors"]);
+    }
+
+    #[test]
+    fn empty_edit_containers_are_not_reported() {
+        let develop =
+            parse("s = { LensBlur = {}, PointColors = {}, RedEyeInfo = {}, FilterList = {} }");
+        assert!(develop.unmapped.is_empty(), "{:?}", develop.unmapped);
+        // With content they are reported, and so is an empty unknown table.
+        let develop = parse(
+            "s = { LensBlur = { Active = true }, PointColors = { {} }, \
+             RedEyeInfo = 1, FilterList = { Filters = {} }, Mystery = {} }",
+        );
+        assert_eq!(
+            develop.unmapped,
+            [
+                "LensBlur",
+                "PointColors",
+                "RedEyeInfo",
+                "FilterList",
+                "Mystery"
+            ]
+        );
     }
 
     #[test]

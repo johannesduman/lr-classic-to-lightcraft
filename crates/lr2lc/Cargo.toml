@@ -15,7 +15,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 lr2lc-core = { path = "../lr2lc-core" }
-model = { path = "../model" }
+model = { package = "lr2lc-model", path = "../model" }
 
 [dev-dependencies]
 lc-writer = { path = "../lc-writer" }

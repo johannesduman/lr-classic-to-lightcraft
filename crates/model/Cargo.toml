@@ -1,5 +1,5 @@
 [package]
-name = "model"
+name = "lr2lc-model"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,5 +7,10 @@ license.workspace = true
 description.workspace = true
 repository.workspace = true
 publish = false
+
+# The package name differs from the crates.io crate `model` (see
+# docs/advisories.md); in code it stays `model`.
+[lib]
+name = "model"
 
 [dependencies]

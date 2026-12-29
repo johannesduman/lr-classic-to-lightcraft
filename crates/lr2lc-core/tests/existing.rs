@@ -38,6 +38,8 @@ fn setup() -> Setup {
         anonymize: false,
         existing: ExistingDecisions::default(),
         removed: Default::default(),
+        photos: Vec::new(),
+        overwrite_photos: Vec::new(),
     };
     Setup {
         _photos: photos,

@@ -249,21 +249,6 @@ pub fn text_link(ui: &mut Ui, t: &Tokens, text: &str) -> Response {
     )
 }
 
-/// A status icon with its label in the status color.
-pub fn status_tag(ui: &mut Ui, t: &Tokens, status: Status, icon_size: f32) {
-    let color = status_color(t, status);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        icons::show(ui, Icon::for_status(status), color, icon_size)
-            .on_hover_text(status_label(status));
-        ui.label(
-            RichText::new(status_label(status))
-                .font(font(13.0, Some(MEDIUM)))
-                .color(color),
-        );
-    });
-}
-
 /// A pill-shaped filter chip with a status dot and a count.
 pub fn chip(
     ui: &mut Ui,

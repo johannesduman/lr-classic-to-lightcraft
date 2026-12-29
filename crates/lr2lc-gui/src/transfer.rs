@@ -446,7 +446,8 @@ fn mapping(app: &mut App, ui: &mut Ui, t: &Tokens) {
                     .color(t.text_muted),
             );
             let mut remove = None;
-            let rows = app.settings.rows_mut();
+            // Edited as a copy: only a catalog with rows gets a settings entry.
+            let mut rows = app.settings.rows().to_vec();
             for (index, row) in rows.iter_mut().enumerate() {
                 ui.add_space(4.0);
                 ui.horizontal_top(|ui| {
@@ -490,6 +491,7 @@ fn mapping(app: &mut App, ui: &mut Ui, t: &Tokens) {
                 rows.remove(index);
                 app.changed = true;
             }
+            app.settings.set_rows(rows);
             ui.add_space(4.0);
             if secondary(ui, t, "Add mapping", !running, 0.0, 40.0).clicked() {
                 app.settings.rows_mut().push(MappingRow::default());
