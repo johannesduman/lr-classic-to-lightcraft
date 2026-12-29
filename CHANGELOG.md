@@ -14,6 +14,12 @@ The first release is 0.1.0.
   LightCraft. In the desktop window, **Retry this photo** and **Overwrite
   with Lightroom state** in the Log now work.
 
+### Security
+
+- Desktop window on Linux: update `zbus` to 5.19.1 (RUSTSEC-2026-0724, a
+  single D-Bus message could cut the program off from the bus) and `rustix`
+  to 1.1.7 (RUSTSEC-2026-0486).
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.
