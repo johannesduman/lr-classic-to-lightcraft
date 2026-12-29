@@ -7,6 +7,11 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Added
+
+- The release workflow builds both programs for macOS (Apple silicon and
+  Intel), Linux and Windows.
+
 ### Fixed
 
 - The report no longer quotes catalog text for collection types, smart-rule
