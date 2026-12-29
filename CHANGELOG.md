@@ -7,6 +7,11 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- Empty lens blur, point colour, red eye and filter entries, which Lightroom
+  stores for unused tools, are no longer reported as unmapped develop fields.
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.
