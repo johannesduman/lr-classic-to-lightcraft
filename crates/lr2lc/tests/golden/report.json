@@ -150,7 +150,7 @@
         "code": "smart_untranslatable"
       },
       {
-        "reason": "collection 110: smart collection is not converted (criterion \"zyxCriterion\" has no exact LightCraft equivalent)",
+        "reason": "collection 110: smart collection is not converted (criterion \"other\" has no exact LightCraft equivalent)",
         "code": "smart_untranslatable"
       },
       {
@@ -1069,7 +1069,7 @@
       "item": "collection 110",
       "message": "Rule not supported yet",
       "code": "smart_untranslatable",
-      "reason": "collection 110: smart collection is not converted (criterion \"zyxCriterion\" has no exact LightCraft equivalent)",
+      "reason": "collection 110: smart collection is not converted (criterion \"other\" has no exact LightCraft equivalent)",
       "recommendation": "So far only rules based on star ratings become smart albums. The collection stays unchanged in Lightroom."
     },
     {

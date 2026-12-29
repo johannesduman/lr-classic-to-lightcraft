@@ -8,6 +8,7 @@
 //! - Reasons name the first criterion (`rating`, `pick`, ...) or say
 //!   "unreadable rules"; report.json, stdout and stderr contain no rule
 //!   value, operation, combine text or collection name.
+//! - Unknown criteria and collection types appear as `other`.
 //! - The catalog is byte-identical, a second run gives the same report,
 //!   and no `--library` is touched.
 
@@ -80,7 +81,7 @@ fn reports_name_criteria_never_values_or_names() {
         "captureTime",
         "touchTime",
         "fileFormat",
-        "zyxCriterion",
+        "\"other\"",
     ] {
         assert!(reasons.iter().any(|r| r.contains(name)), "criterion {name}");
     }
@@ -91,7 +92,7 @@ fn reports_name_criteria_never_values_or_names() {
     );
     for text in [&out, &err, &raw] {
         assert!(!text.contains(e::SECRET));
-        for word in ["zyxOp", "zyxCombine", "inLast", "intersect"] {
+        for word in ["zyxCriterion", "zyxOp", "zyxCombine", "inLast", "intersect"] {
             assert!(!text.contains(word), "{word}");
         }
     }
@@ -107,4 +108,31 @@ fn catalog_unchanged_and_second_run_identical() {
     assert_eq!(fs::read(&cat).unwrap(), before);
     assert_eq!(v1, v2);
     assert_eq!(out1, out2);
+}
+
+/// A crafted catalog: the collection type holds private text of the same
+/// length, so the SQLite file stays valid.
+#[test]
+fn an_unknown_collection_type_is_never_quoted() {
+    const KNOWN: &[u8] = b"com.adobe.ag.webGallery";
+    const PRIVATE: &[u8] = b"Private Client Jane Doe";
+    let dir = tempfile::tempdir().unwrap();
+    let cat = lrcat_fixtures::write_full_catalog_with_files(dir.path()).unwrap();
+    let mut bytes = fs::read(&cat).unwrap();
+    let hits: Vec<usize> = (0..=bytes.len() - KNOWN.len())
+        .filter(|&at| bytes[at..].starts_with(KNOWN))
+        .collect();
+    assert!(!hits.is_empty(), "fixture without a web gallery");
+    for at in hits {
+        bytes[at..at + KNOWN.len()].copy_from_slice(PRIVATE);
+    }
+    fs::write(&cat, bytes).unwrap();
+    let (out, err, _, raw) = run(&cat);
+    assert!(
+        raw.contains("collection type \\\"other\\\" is not converted"),
+        "{raw}"
+    );
+    for text in [&out, &err, &raw] {
+        assert!(!text.contains("Jane Doe"));
+    }
 }

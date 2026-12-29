@@ -26,7 +26,7 @@
 //! `lightness_to_range` (perceptual lightness to log-luminance 0..1); they
 //! are compared with a small tolerance. Unconfirmed assumptions are marked in
 //! the fixture module: `Mask: empty brush`, `Mask: no components` and
-//! `Mask: UnknownShape` (the `Mask/` prefix is dropped).
+//! `Mask: other` (the catalog text is never quoted).
 //!
 //! Every fixture is generated; nothing here touches a real catalog. The
 //! mandatory invariants (checksum, balance, dry run, identical second run)
@@ -528,6 +528,8 @@ fn edge_cases_are_reported_and_the_blend_modes_map() {
         m::EDGE_UNMAPPED.len()
     );
     assert_eq!(names(&report), m::EDGE_UNMAPPED);
+    let raw = fs::read_to_string(&report_path).unwrap();
+    assert!(!raw.contains("UnknownShape"), "raw catalog text in report");
 
     let lines = script_lines(&script);
     let mut merges: Vec<(String, Value)> = Vec::new();

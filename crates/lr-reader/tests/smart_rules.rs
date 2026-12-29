@@ -346,7 +346,7 @@ fn reason_names_the_first_untranslatable_criterion() {
         (107, "touchTime"),
         (108, "fileFormat"),
         (109, "labelColor"),
-        (110, "zyxCriterion"),
+        (110, "\"other\""),
         (111, "rating"),
         (112, "keywords"),
         (114, "pick"),

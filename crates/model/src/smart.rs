@@ -13,6 +13,26 @@ use crate::SkipCode;
 /// The highest star rating.
 const MAX_STARS: f64 = 5.0;
 
+/// Criterion names that may appear in a report. The catalog text itself is
+/// never quoted: a crafted or plugin-written catalog could hold anything.
+const KNOWN_CRITERIA: [&str; 15] = [
+    "rating",
+    "pick",
+    "labelColor",
+    "keywords",
+    "captureTime",
+    "touchTime",
+    "fileFormat",
+    "title",
+    "caption",
+    "camera",
+    "fileName",
+    "folder",
+    "collection",
+    "hasAdjustments",
+    "hasGps",
+];
+
 /// How the rules of a smart collection are combined.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SmartCombine {
@@ -25,6 +45,14 @@ pub enum SmartCombine {
 }
 
 impl SmartRule {
+    /// The criterion name for reports: a known name, or `other`.
+    pub fn criterion_label(&self) -> &'static str {
+        KNOWN_CRITERIA
+            .into_iter()
+            .find(|known| *known == self.criterion)
+            .unwrap_or("other")
+    }
+
     /// Whether this rule has an exact equivalent in the target. Today that is
     /// a star rating with `is` (`==`) or `at least` (`>=`) and a whole number
     /// of stars from 0 to 5, with no second value and no units. The target
@@ -61,7 +89,7 @@ impl SmartRules {
                     SkipCode::SmartUntranslatable,
                     format!(
                         "criterion \"{}\" has no exact LightCraft equivalent",
-                        r.criterion
+                        r.criterion_label()
                     ),
                 ));
             }

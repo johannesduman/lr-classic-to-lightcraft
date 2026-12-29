@@ -7,6 +7,12 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- The report no longer quotes catalog text for collection types, smart-rule
+  criteria and mask kinds. Unknown ones appear as `other` or `unknown`, so a
+  crafted or plugin-written catalog cannot put private text into it (#43).
+
 ### Changed
 
 - Minimum supported Rust version is now 1.89.0 (was 1.88.0), because

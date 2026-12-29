@@ -1229,6 +1229,30 @@ fn field_code(table: &Table, name: &str) -> Option<String> {
     }
 }
 
+/// A mask or spot shape for reports: a known `What` name without its `Mask/`
+/// prefix, or `other`. The catalog text itself is never quoted.
+fn shape_label(what: &str) -> &'static str {
+    [
+        "Aggregate",
+        "CircularGradient",
+        "Ellipse",
+        "Gradient",
+        "Image",
+        "Paint",
+        "RangeMask",
+    ]
+    .into_iter()
+    .find(|known| what.strip_prefix("Mask/") == Some(*known))
+    .unwrap_or("other")
+}
+
+/// A code field for reports: a small whole number, or `unknown`. An XMP
+/// packet stores codes as text, which is never quoted.
+fn code_label(code: Option<&str>) -> String {
+    code.and_then(|code| code.parse::<u8>().ok())
+        .map_or_else(|| "unknown".to_owned(), |code| code.to_string())
+}
+
 fn field_text<'a>(table: &'a Table, name: &str) -> Option<&'a str> {
     match table_field(table, name) {
         Some(LuaValue::Text(text)) if !text.is_empty() => Some(text),
@@ -1438,7 +1462,7 @@ fn read_spot(area: &Table, aspect: f64, skipped: &mut Vec<String>) -> Result<Spo
             )
         }
         "" => return Err("unknown spot".to_owned()),
-        other => return Err(other.trim_start_matches("Mask/").to_owned()),
+        other => return Err(shape_label(other).to_owned()),
     };
     let size = size.clamp(0.001, 0.25);
     let feather =
@@ -1796,7 +1820,7 @@ fn read_component(
                 MaskShape::Background
             }
             other => {
-                return Err(format!("AI mask ({})", other.unwrap_or("?")));
+                return Err(format!("AI mask ({})", code_label(other)));
             }
         },
         "Mask/RangeMask" => {
@@ -1844,7 +1868,7 @@ fn read_component(
             }
         }
         "" => return Err("unknown mask".to_owned()),
-        other => return Err(other.trim_start_matches("Mask/").to_owned()),
+        other => return Err(shape_label(other).to_owned()),
     };
     Ok(MaskComponent { op, invert, shape })
 }
@@ -2003,7 +2027,12 @@ fn aggregate_strokes(
         };
         let what = field_text(child, "What").unwrap_or("?");
         if what != "Mask/Paint" {
-            return Err(format!("Aggregate ({what})"));
+            let prefix = if shape_label(what) == "other" {
+                ""
+            } else {
+                "Mask/"
+            };
+            return Err(format!("Aggregate ({prefix}{})", shape_label(what)));
         }
         let adds = matches!(
             table_field(child, "MaskBlendMode"),
@@ -3006,6 +3035,30 @@ mod tests {
     }
 
     #[test]
+    fn catalog_text_never_reaches_the_unmapped_names() {
+        let develop = parse(
+            r#"s = {
+                MaskGroupBasedCorrections = {
+                    { CorrectionMasks = { { What = "Mask/Image", MaskSubType = "Jane Doe" } } },
+                    { CorrectionMasks = { { What = "Jane Doe" } } },
+                    { CorrectionMasks = { { What = "Mask/Aggregate",
+                        Masks = { { What = "Jane Doe" } } } } },
+                },
+                RetouchAreas = { { Masks = { { What = "Jane Doe" } } } },
+            }"#,
+        );
+        assert_eq!(
+            develop.unmapped,
+            [
+                "Mask: AI mask (unknown)",
+                "Mask: Aggregate (other)",
+                "Mask: other",
+                "Spot: other",
+            ]
+        );
+    }
+
+    #[test]
     fn an_unsupported_correction_still_reports_its_unsupported_locals() {
         let develop = parse(
             r#"s = { GradientBasedCorrections = {
@@ -3013,7 +3066,7 @@ mod tests {
                   CorrectionMasks = { { What = "Mask/UnknownShape" } } } } }"#,
         );
         assert!(develop.masks.is_empty());
-        assert_eq!(develop.unmapped, ["Mask: LocalGrain", "Mask: UnknownShape"]);
+        assert_eq!(develop.unmapped, ["Mask: LocalGrain", "Mask: other"]);
     }
 
     #[test]
@@ -3161,10 +3214,10 @@ mod tests {
             [
                 "Mask: AI mask (9)",
                 "Mask: LocalGrain",
-                "Mask: UnknownShape",
                 "Mask: colour range",
                 "Mask: empty brush",
                 "Mask: no components",
+                "Mask: other",
             ]
         );
     }

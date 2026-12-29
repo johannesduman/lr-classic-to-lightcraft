@@ -454,7 +454,7 @@ fn smart_reason(id: i64, rules: Option<&SmartRules>) -> Skipped {
             None => (SkipCode::SmartNoCriteria, "no criteria".to_string()),
             Some(first) => (
                 SkipCode::SmartUntranslatable,
-                format!("first criterion: {}", first.criterion),
+                format!("first criterion: {}", first.criterion_label()),
             ),
         },
     };
@@ -479,6 +479,21 @@ fn named(
     })
 }
 
+/// The collection type for reports: a known Lightroom type, or `other`. The
+/// catalog text itself is never quoted.
+fn kind_label(creation_id: &str) -> &'static str {
+    [
+        "com.adobe.ag.library.quick_collection",
+        "com.adobe.ag.print",
+        "com.adobe.ag.print.unsaved",
+        "com.adobe.ag.webGallery",
+        "com.adobe.ag.webGallery.unsaved",
+    ]
+    .into_iter()
+    .find(|known| *known == creation_id)
+    .unwrap_or("other")
+}
+
 /// The kind of a collection, or why it is skipped. The system flag wins
 /// over the `creationId`; the reason for a system collection applies to
 /// all but the first one, which the caller converts as the Quick
@@ -501,7 +516,10 @@ fn classify(
         Some(SMART) => Err(smart(id)),
         Some(other) => Err(Skipped::new(
             SkipCode::CollectionKindUnsupported,
-            format!("collection {id}: collection type {other:?} is not converted"),
+            format!(
+                "collection {id}: collection type \"{}\" is not converted",
+                kind_label(other)
+            ),
         )),
         None => Err(Skipped::new(
             SkipCode::CollectionKindMissing,
@@ -801,7 +819,7 @@ mod tests {
             classify(9, Some("com.example.x"), false, smart),
             Err(sk(
                 SkipCode::CollectionKindUnsupported,
-                "collection 9: collection type \"com.example.x\" is not converted"
+                "collection 9: collection type \"other\" is not converted"
             ))
         );
         assert_eq!(

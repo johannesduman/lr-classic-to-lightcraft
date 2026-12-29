@@ -121,8 +121,5 @@ Window
 
 Report and resources
 
-- Skip reasons and unmapped names can quote short constants from the
-  catalog (smart-rule criteria, mask kinds), also with `--anonymize`
-  ([#43](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/43)).
 - A dry run of about 25,000 photos needs about 300 MB of memory
   ([#44](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/44)).

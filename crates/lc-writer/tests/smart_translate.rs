@@ -143,8 +143,14 @@ fn other_criteria_are_skipped_with_their_name() {
         ),
     ] {
         let why = reason(&all(vec![rule(name, op, value)]));
+        // An unknown criterion is catalog text and never quoted.
+        let shown = if name == "zyxCriterion" {
+            "other"
+        } else {
+            name
+        };
         assert!(
-            why.contains(&format!("criterion \"{name}\"")),
+            why.contains(&format!("criterion \"{shown}\"")),
             "{name}: {why}"
         );
         assert!(why.contains("no exact LightCraft equivalent"), "{why}");
