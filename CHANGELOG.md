@@ -7,6 +7,11 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- Development settings texts with decimal (`\ddd`) or line-break escapes in
+  a string are read as Lua reads them.
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.
