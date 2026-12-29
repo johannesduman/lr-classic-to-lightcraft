@@ -45,7 +45,7 @@ pub fn translate_coded(rules: &model::SmartRules) -> Result<Value, (SkipCode, St
                     SkipCode::SmartUntranslatable,
                     format!(
                         "criterion \"{}\" has no exact LightCraft equivalent",
-                        r.criterion
+                        r.criterion_label()
                     ),
                 )
             })
@@ -199,7 +199,7 @@ mod tests {
             combine: SmartCombine::Other("x".into()),
             rules: vec![rule("zyx", "==", None)],
         };
-        assert!(translate(&both).unwrap_err().contains("\"zyx\""));
+        assert!(translate(&both).unwrap_err().contains("\"other\""));
     }
 
     fn collection(id: i64, kind: CollectionKind) -> Collection {

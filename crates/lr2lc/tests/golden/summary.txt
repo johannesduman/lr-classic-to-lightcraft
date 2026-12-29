@@ -32,9 +32,9 @@ skipped collections:
        1 x parent 9999 is missing
        1 x smart collection is not converted (criterion "captureTime" has no exact LightCraft equivalent)
        1 x smart collection is not converted (criterion "fileFormat" has no exact LightCraft equivalent)
+       1 x smart collection is not converted (criterion "other" has no exact LightCraft equivalent)
        1 x smart collection is not converted (criterion "rating" has no exact LightCraft equivalent)
        1 x smart collection is not converted (criterion "touchTime" has no exact LightCraft equivalent)
-       1 x smart collection is not converted (criterion "zyxCriterion" has no exact LightCraft equivalent)
        1 x smart collection is not converted (no criteria)
 skipped collection members:
        2 x skipped or unknown photo, not added to collection 14

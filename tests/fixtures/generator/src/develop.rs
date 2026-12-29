@@ -1264,11 +1264,8 @@ pub mod masks {
     /// modes, erasing brush and the two amount-clamp photos.
     pub const EDGE_PHOTOS_WITH_MASKS: usize = 4;
     /// Distinct unsupported fields of the edge fixture, sorted.
-    pub const EDGE_UNMAPPED: [&str; 3] = [
-        "Mask: UnknownShape",
-        "Mask: empty brush",
-        "Mask: no components",
-    ];
+    pub const EDGE_UNMAPPED: [&str; 3] =
+        ["Mask: empty brush", "Mask: no components", "Mask: other"];
 
     /// Number of unsupported AI subtypes in the cap fixture.
     pub const MANY_UNMAPPED_COUNT: usize = 25;

@@ -319,5 +319,5 @@ fn skipped_smart_collections_name_only_criteria() {
     assert!(of(103).contains("labelColor"));
     assert!(of(104).contains("keywords"));
     assert!(of(106).contains("captureTime"));
-    assert!(of(110).contains("zyxCriterion"));
+    assert!(of(110).contains("\"other\""));
 }
