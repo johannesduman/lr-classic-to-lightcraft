@@ -98,8 +98,10 @@ Lightroom; [the setup notes](docs/limits.md#known-limits) explain why.
 
 ## Install
 
-There are no prebuilt binaries yet. To install both programs into
-`~/.cargo/bin`:
+[Releases](https://github.com/johannesduman/lr-classic-to-lightcraft/releases)
+after 0.2.0 contain ready-to-run programs for macOS, Linux and Windows. They
+are not signed by Apple or Microsoft, so the system asks before the first
+start. To build and install both programs into `~/.cargo/bin` instead:
 
 ```sh
 cargo install --locked --git https://github.com/johannesduman/lr-classic-to-lightcraft lr2lc
