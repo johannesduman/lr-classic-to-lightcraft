@@ -73,8 +73,6 @@ pub enum Answer {
 /// The end of a run: what the window shows and can save.
 #[derive(Debug, Clone)]
 pub struct RunResult {
-    /// Whether this run wrote to LightCraft.
-    pub apply: bool,
     /// `report.json` with names (empty when reading failed).
     pub report_text: String,
     /// `report.json` without names, paths and values.
@@ -88,9 +86,8 @@ pub struct RunResult {
 }
 
 impl RunResult {
-    pub fn failed(apply: bool, kind: ErrorKind, message: String) -> RunResult {
+    pub fn failed(kind: ErrorKind, message: String) -> RunResult {
         RunResult {
-            apply,
             report_text: String::new(),
             anonymized_text: String::new(),
             data: LogData::default(),
@@ -212,12 +209,12 @@ pub fn execute_as(
 ) -> RunResult {
     let mut prepared = match prepare(job, progress) {
         Ok(prepared) => prepared,
-        Err(e) => return RunResult::failed(job.apply, e.kind, e.to_string()),
+        Err(e) => return RunResult::failed(e.kind, e.to_string()),
     };
     if job.writes_to().is_some()
         && let Err(e) = prepared.check_writable()
     {
-        return RunResult::failed(job.apply, e.kind, e.to_string());
+        return RunResult::failed(e.kind, e.to_string());
     }
     progress.live = Some(prepared.live_log());
     let _ = progress
@@ -236,7 +233,7 @@ pub fn execute_as(
                 ..Question::default()
             };
             if progress.ask(question) == Answer::Abort {
-                return cancelled_before_writing(&job);
+                return cancelled_before_writing();
             }
         }
         let checked = match sink.as_deref_mut() {
@@ -245,7 +242,7 @@ pub fn execute_as(
         };
         let check = match checked {
             Ok(check) => check,
-            Err(e) => return RunResult::failed(job.apply, e.kind, e.to_string()),
+            Err(e) => return RunResult::failed(e.kind, e.to_string()),
         };
         let question = Question {
             cloud_only: (0, 0),
@@ -258,7 +255,7 @@ pub fn execute_as(
                     job.existing = existing;
                     job.removed = removed;
                 }
-                Answer::Abort => return cancelled_before_writing(&job),
+                Answer::Abort => return cancelled_before_writing(),
             }
         }
         prepared.set_check(check);
@@ -270,7 +267,7 @@ pub fn execute_as(
     };
     let mut finished = match finished {
         Ok(finished) => finished,
-        Err(e) => return RunResult::failed(job.apply, e.kind, e.to_string()),
+        Err(e) => return RunResult::failed(e.kind, e.to_string()),
     };
     // Cancel: take back what the run wrote, even if it reached its end.
     let mut rollback_error = None;
@@ -293,7 +290,6 @@ pub fn execute_as(
     };
     if scan {
         return RunResult {
-            apply: false,
             report_text: String::new(),
             anonymized_text: String::new(),
             data: LogData::default(),
@@ -302,7 +298,6 @@ pub fn execute_as(
         };
     }
     RunResult {
-        apply: job.apply,
         data: LogData::from_report(&value),
         summary,
         report_text,
@@ -311,9 +306,8 @@ pub fn execute_as(
     }
 }
 
-fn cancelled_before_writing(job: &Job) -> RunResult {
+fn cancelled_before_writing() -> RunResult {
     RunResult::failed(
-        job.apply,
         ErrorKind::Cancelled,
         "Transfer cancelled before anything was written".to_owned(),
     )

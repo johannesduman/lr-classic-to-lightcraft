@@ -177,7 +177,6 @@ pub struct PhotoGroup {
 #[derive(Debug, Clone, Default)]
 pub struct LogData {
     pub rows: Vec<Row>,
-    pub anonymized: bool,
     pub photo_counts: Option<PhotoCounts>,
     pub dry_run: bool,
     /// Entries per status, in [`Status::ALL`] order.
@@ -266,7 +265,6 @@ impl LogData {
                 .as_array()
                 .map(|a| a.iter().map(Row::from_json).collect())
                 .unwrap_or_default(),
-            anonymized: report["anonymized"].as_bool().unwrap_or(false),
             photo_counts: report
                 .get("photo_counts")
                 .filter(|v| v.is_object())

@@ -39,6 +39,26 @@ pub fn ui(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
     });
 }
 
+/// "Delete run", asking first: the report cannot be brought back.
+fn delete_run(app: &mut App, ui: &mut Ui, t: &Tokens, shown: &str) {
+    ui.horizontal_wrapped(|ui| {
+        if app.log.confirm_delete.as_deref() == Some(shown) {
+            ui.label("Delete this run and its report for good?");
+            if secondary(ui, t, "Delete", true, 0.0, 32.0).clicked() {
+                app.delete_run(shown);
+            }
+            if secondary(ui, t, "Keep", true, 0.0, 32.0).clicked() {
+                app.log.confirm_delete = None;
+            }
+        } else if secondary(ui, t, "Delete run", true, 0.0, 32.0).clicked() {
+            app.log.confirm_delete = Some(shown.to_owned());
+        }
+        if let Some(why) = &app.log.delete_failed {
+            ui.label(RichText::new(format!("Not deleted: {why}")).color(t.error));
+        }
+    });
+}
+
 fn filters(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
     card(ui, t, None, |ui| {
         Frame::new().inner_margin(Margin::same(16)).show(ui, |ui| {
@@ -101,6 +121,23 @@ fn filters(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
                     )
                     .wrap(),
                 );
+            }
+            if app
+                .history_failed
+                .load(std::sync::atomic::Ordering::Relaxed)
+            {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(
+                            "A run could not be saved to the history; it is gone after a restart.",
+                        )
+                        .color(t.error),
+                    )
+                    .wrap(),
+                );
+            }
+            if record.is_some() {
+                delete_run(app, ui, t, &shown);
             }
             if let Some(id) = choose {
                 app.show_run(&id);

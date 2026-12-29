@@ -140,7 +140,6 @@ impl Host for StandaloneHost {
                     // The worker is gone; without a final event it died.
                     if !events.iter().any(|e| matches!(e, Event::Done(_))) {
                         events.push(Event::Done(Box::new(RunResult::failed(
-                            true,
                             lr2lc_core::ErrorKind::Stopped,
                             WORKER_LOST.to_owned(),
                         ))));
@@ -175,11 +174,7 @@ impl Host for StandaloneHost {
     fn poll_scan(&mut self) -> Option<RunResult> {
         let (receiver, _) = self.scan.as_ref()?;
         let result = take(receiver, || {
-            RunResult::failed(
-                false,
-                lr2lc_core::ErrorKind::Stopped,
-                WORKER_LOST.to_owned(),
-            )
+            RunResult::failed(lr2lc_core::ErrorKind::Stopped, WORKER_LOST.to_owned())
         })?;
         self.scan = None;
         Some(result)

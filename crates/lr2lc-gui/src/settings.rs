@@ -190,6 +190,15 @@ impl Settings {
         self.mappings.entry(self.catalog.clone()).or_default()
     }
 
+    /// Keeps `rows` for the current catalog; none removes its entry.
+    pub fn set_rows(&mut self, rows: Vec<MappingRow>) {
+        if rows.is_empty() {
+            self.mappings.remove(&self.catalog);
+        } else {
+            self.mappings.insert(self.catalog.clone(), rows);
+        }
+    }
+
     /// The path mapping rules; empty rows are ignored.
     pub fn path_mappings(&self) -> Result<PathMappings, Invalid> {
         let mut rules = Vec::new();
@@ -283,6 +292,9 @@ mod tests {
         assert!(s.rows().is_empty());
         s.catalog = "/a.lrcat".into();
         assert_eq!(s.rows().len(), 1);
+        // A catalog without rows leaves no entry behind.
+        s.set_rows(Vec::new());
+        assert!(s.mappings.is_empty());
     }
 
     #[test]

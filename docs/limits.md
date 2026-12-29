@@ -115,8 +115,7 @@ Window
   until lr2lc can run a single photo
   ([#36](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/36)).
 - No pause; the spinner ignores the system's reduced-motion setting; some
-  labels and info marks are not reachable by keyboard or screen reader, and
-  a run cannot be deleted from the history
+  labels and info marks are not reachable by keyboard or screen reader
   ([#45](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/45)).
 
 Report and resources

@@ -7,6 +7,16 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Desktop window: a run can be deleted from the history, with its report.
+
+### Fixed
+
+- Desktop window: a run that could not be saved to the history is said in the
+  Log instead of vanishing silently; `gui.json` no longer collects an empty
+  path-mapping entry for every catalog shown.
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.
