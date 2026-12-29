@@ -7,6 +7,13 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Run single photos: `--photo ID` limits a run to the photos named,
+  `--overwrite-photo ID` lets their Lightroom state win over changes made in
+  LightCraft. In the desktop window, **Retry this photo** and **Overwrite
+  with Lightroom state** in the Log now work.
+
 ### Security
 
 - Desktop window on Linux: update `zbus` to 5.19.1 (RUSTSEC-2026-0724, a
