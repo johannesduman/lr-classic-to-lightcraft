@@ -7,6 +7,13 @@ The first release is 0.1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Run single photos: `--photo ID` limits a run to the photos named,
+  `--overwrite-photo ID` lets their Lightroom state win over changes made in
+  LightCraft. In the desktop window, **Retry this photo** and **Overwrite
+  with Lightroom state** in the Log now work.
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.

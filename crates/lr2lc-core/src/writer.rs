@@ -379,6 +379,9 @@ pub fn input(converted: Converted) -> WriteInput {
         existing_decisions: Default::default(),
         removed: Vec::new(),
         removed_decisions: Default::default(),
+        // Set from the job before the plan is built.
+        only: None,
+        overwrite_photos: Default::default(),
     }
 }
 

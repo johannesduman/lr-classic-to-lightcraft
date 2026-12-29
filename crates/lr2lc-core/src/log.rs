@@ -406,8 +406,42 @@ fn name_keyword_users(out: &mut [RawEntry], input: &WriteInput) {
     }
 }
 
+/// Leaves a limited run's log with its own photos: nothing about other
+/// photos, and of what the reader skipped only theirs. One entry says how
+/// many photos were left alone.
+fn limit(out: &mut Vec<RawEntry>, sources: &Sources<'_>) {
+    let Some(selected) = &sources.plan.selected else {
+        return;
+    };
+    let by_gid = by_gid(sources.input);
+    out.retain(|raw| match &raw.entry.subject {
+        Subject::Photo(id) => selected.contains(id),
+        Subject::PhotoGlobal(gid) => by_gid.get(gid).is_none_or(|(id, _)| selected.contains(id)),
+        _ => raw.entry.stage != Stage::Read || raw.entry.code == Some("not_selected"),
+    });
+    let others = sources
+        .outcome
+        .photos
+        .read_count()
+        .saturating_sub(selected.len());
+    let entry = Entry::new(
+        Status::Skipped,
+        Area::Photos,
+        Stage::Read,
+        Subject::None,
+        format!(
+            "Run limited to {}; {} left alone",
+            lc_writer::entries::counted(selected.len(), "photo"),
+            lc_writer::entries::counted(others, "other photo")
+        ),
+    )
+    .code("photo_selection");
+    out.insert(0, raw(entry, None));
+}
+
 fn entries(sources: &Sources<'_>) -> Vec<RawEntry> {
     let mut out = entries_unnamed(sources);
+    limit(&mut out, sources);
     name_keyword_users(&mut out, sources.input);
     out
 }

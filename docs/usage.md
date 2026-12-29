@@ -13,6 +13,8 @@
 | `--overwrite-develop` | Also rewrite the development settings of known photos that changed in Lightroom |
 | `--existing CHOICE` | What to do with photos LightCraft already has but lr2lc did not write: `overwrite`, `develop`, `develop-if-empty` (default) or `skip` |
 | `--removed CHOICE` | What to do with photos lr2lc wrote that were deleted in LightCraft: `reimport` (default) or `leave` |
+| `--photo ID` | Run only this photo, repeatable |
+| `--overwrite-photo ID` | For this photo, let the Lightroom state win over changes made in LightCraft, repeatable |
 | `--probe-white-balance` | Read an original file to derive the white-balance scale (not implemented yet: the run stops with exit code 2) |
 | `--map OLD=NEW` | Replace a path prefix, repeatable |
 | `--skip AREAS` | Leave parts of the catalog out (comma-separated, see below) |
@@ -23,7 +25,8 @@
 
 Each option is described below.
 
-Every option except `--map` may be given at most once. Repeating one of
+Every option except `--map`, `--photo` and `--overwrite-photo` may be given
+at most once. Repeating one of
 `--library`, `--script`, `--report`, `--port`, `--label-set`, `--skip`,
 `--existing` or `--removed` ends with
 exit code 2 before anything is read. `--report` and `--script` must not
@@ -825,6 +828,31 @@ stop (a command without a reply counts nowhere; all are 0 if the
 connection or the pre-flight check failed) and `aborted`, a short reason
 without paths, e.g. `connection lost during library.import; outcome
 unknown`. After a complete run `aborted` is absent.
+
+### `--photo ID` and `--overwrite-photo ID`
+
+`--photo` limits a run to the photos named; give it once per photo. `ID` is
+the Lightroom id the report shows (`photo 7`) or Lightroom's global id. A
+photo the catalog does not hold stops the run with exit code 1.
+
+The run covers the photo's import, fields, development settings, keywords,
+album memberships (creating the album and its folders if needed), stack and
+Quick Collection membership. A virtual copy whose master the library does
+not have yet brings the master along. A stack is grouped with the members
+the library already has. Other photos are not touched, smart albums are not
+created, and recorded photos that left Lightroom are not reported; a later
+full run does all of that. The log has one entry (`photo_selection`) saying
+how many photos were left alone, and `photo_counts` counts the selected
+photos only.
+
+`--overwrite-photo` changes what a conflict means for that photo: where a
+value or the development settings changed both in Lightroom and in
+LightCraft since the last run, the Lightroom state is written. It does not
+limit the run; combine it with `--photo` for that.
+
+```sh
+lr2lc --apply --library DIR --photo 7 --overwrite-photo 7 catalog.lrcat
+```
 
 ### `--existing CHOICE`
 

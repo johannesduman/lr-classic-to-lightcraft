@@ -21,7 +21,7 @@
 use crate::apply::{id_text, parse_query_page};
 use crate::control::{CommandSink, Outcome, WriteError};
 use crate::live::{LivePhoto, read_credits, read_summaries};
-use crate::plan::{WriteInput, import_candidates};
+use crate::plan::{WriteInput, import_candidates, selected_ids};
 use crate::progress::{Phase, Progress};
 use crate::state::State;
 use serde::{Deserialize, Serialize};
@@ -366,7 +366,14 @@ pub fn find_removed(
     progress: &mut dyn Progress,
 ) -> Result<Vec<RemovedInLightCraft>, WriteError> {
     let mut mapped: BTreeMap<&str, &model::Photo> = BTreeMap::new();
+    let selected = selected_ids(input, state);
     for p in &input.photos {
+        if selected
+            .as_ref()
+            .is_some_and(|ids| !ids.contains(&p.lightroom_id))
+        {
+            continue;
+        }
         if let Some(gid) = p.global_id.as_deref()
             && state.photo(gid).is_some()
         {
