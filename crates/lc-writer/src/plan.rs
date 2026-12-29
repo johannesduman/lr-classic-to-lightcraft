@@ -165,6 +165,13 @@ pub struct WriteInput {
     pub removed: Vec<RemovedInLightCraft>,
     /// What happens to each photo of `removed`.
     pub removed_decisions: RemovedDecisions,
+    /// Plan only these photos (Lightroom ids): their import, fields and
+    /// development, their keywords and their album, stack and Quick
+    /// Collection memberships. `None` plans everything.
+    pub only: Option<BTreeSet<i64>>,
+    /// Photos (Lightroom ids) whose Lightroom values and development
+    /// settings win over changes made in LightCraft.
+    pub overwrite_photos: BTreeSet<i64>,
 }
 
 /// The parts of a catalog a run can leave out. A part that is not selected
@@ -436,6 +443,9 @@ pub enum Step {
 /// The commands to run, in order, and what is left out.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Plan {
+    /// The photos of [`WriteInput::only`], with the masters their virtual
+    /// copies need; `None` when everything was planned.
+    pub selected: Option<BTreeSet<i64>>,
     /// Commands in the order they must run.
     pub steps: Vec<Step>,
     /// Elements that are not written, each with a reason. Keyword entries
@@ -988,11 +998,16 @@ pub fn select_params(id: &Value) -> Value {
 /// library already has; they and keywords recorded in `state` are not
 /// created again.
 pub fn plan(input: &WriteInput, state: &State, library_keywords: &BTreeSet<String>) -> Plan {
-    let mut out = Plan::default();
+    let mut out = Plan {
+        selected: selected_ids(input, state),
+        ..Plan::default()
+    };
     let areas = input.areas;
     let (renamed, renamed_report) = renamed_keywords(input, state);
     if areas.keywords {
-        out.renamed_keywords = renamed_report;
+        if out.selected.is_none() {
+            out.renamed_keywords = renamed_report;
+        }
         plan_keywords(input, state, library_keywords, &renamed, &mut out);
     }
     out.keyword_skips = out.skipped.len();
@@ -1007,11 +1022,42 @@ pub fn plan(input: &WriteInput, state: &State, library_keywords: &BTreeSet<Strin
     if areas.stacks {
         plan_quick(input, state, &mut out);
     }
-    if areas.collections {
+    // Smart albums are not a membership of single photos.
+    if areas.collections && out.selected.is_none() {
         plan_smart(input, state, &mut out);
     }
     leave_out_removed(input, state, &mut out);
     out
+}
+
+/// The photos a limited run covers: those asked for, and the master of a
+/// selected virtual copy when the mapping file does not have it yet (the
+/// copy is made from it).
+pub(crate) fn selected_ids(input: &WriteInput, state: &State) -> Option<BTreeSet<i64>> {
+    let mut ids = input.only.clone()?;
+    let gids = global_ids(input);
+    let masters: Vec<i64> = input
+        .photos
+        .iter()
+        .filter(|p| ids.contains(&p.lightroom_id))
+        .filter_map(|p| p.master)
+        .filter(|m| gids.get(m).is_none_or(|g| state.photo(g).is_none()))
+        .collect();
+    ids.extend(masters);
+    Some(ids)
+}
+
+/// The global ids of the selected photos; `None` when everything is planned.
+fn selected_gids<'a>(input: &'a WriteInput, out: &Plan) -> Option<BTreeSet<&'a str>> {
+    let selected = out.selected.as_ref()?;
+    Some(
+        input
+            .photos
+            .iter()
+            .filter(|p| selected.contains(&p.lightroom_id))
+            .filter_map(|p| p.global_id.as_deref())
+            .collect(),
+    )
 }
 
 /// The recorded photos deleted in LightCraft that stay as they are
@@ -1158,6 +1204,10 @@ fn plan_quick(input: &WriteInput, state: &State, out: &mut Plan) {
         match global_ids.get(member) {
             Some(gid) if !wanted.iter().any(|g| g == gid) => wanted.push((*gid).to_string()),
             Some(_) => {}
+            None if out
+                .selected
+                .as_ref()
+                .is_some_and(|ids| !ids.contains(member)) => {}
             None => out.quick_skips.push(
                 Skipped::new(
                     SkipCode::NoGlobalId,
@@ -1166,6 +1216,9 @@ fn plan_quick(input: &WriteInput, state: &State, out: &mut Plan) {
                 .about(Subject::Photo(*member)),
             ),
         }
+    }
+    if let Some(selected) = selected_gids(input, out) {
+        wanted.retain(|g| selected.contains(g.as_str()) || recorded.contains(g));
     }
     out.quick_removed = recorded.iter().filter(|g| !wanted.contains(g)).count();
     let (known, new): (Vec<String>, Vec<String>) =
@@ -1264,7 +1317,19 @@ fn plan_keywords(
     renamed: &BTreeMap<String, String>,
     out: &mut Plan,
 ) {
-    for w in wanted_keywords(input).values() {
+    // A limited run creates only the keywords of its photos.
+    let needed: Option<BTreeSet<Vec<String>>> = out.selected.as_ref().map(|ids| {
+        ids.iter()
+            .filter_map(|id| input.photo_keywords.get(id))
+            .flatten()
+            .flat_map(|k| std::iter::successors(Some(k.clone()), Keyword::parent))
+            .map(|k| k.path().to_vec())
+            .collect()
+    });
+    for (path, w) in &wanted_keywords(input) {
+        if needed.as_ref().is_some_and(|n| !n.contains(path)) {
+            continue;
+        }
         let text = keyword_text(&w.keyword);
         if let Some(entry) = state.keyword(&text) {
             if w.explicit && !entry.same_attributes(&w.keyword) {
@@ -1343,6 +1408,11 @@ fn plan_photos(
         }
     }
 
+    if let Some(ids) = &out.selected {
+        out.skipped
+            .retain(|s| !matches!(s.subject, Subject::Photo(id) if !ids.contains(&id)));
+    }
+
     // A copy names its master by Lightroom id; resolve that to the master's
     // global id so the writer can look the master up in the mapping file.
     let master_gid: BTreeMap<i64, &str> = by_gid
@@ -1375,6 +1445,14 @@ fn plan_photos(
         if p.master.is_some() && !input.areas.virtual_copies {
             continue;
         }
+        if out
+            .selected
+            .as_ref()
+            .is_some_and(|ids| !ids.contains(&p.lightroom_id))
+        {
+            continue;
+        }
+        let forced = input.overwrite_photos.contains(&p.lightroom_id);
         if let Some(develop) = &p.develop {
             out.develop_photos += 1;
             // An empty name is no profile (the reader already drops it).
@@ -1429,7 +1507,11 @@ fn plan_photos(
             });
         }
         if let Some(found) = existing.get(gid).filter(|_| !known && p.master.is_none()) {
-            let choice = input.existing_decisions.choice_for(gid);
+            let choice = if forced {
+                ExistingChoice::Overwrite
+            } else {
+                input.existing_decisions.choice_for(gid)
+            };
             out.steps.push(Step::Adopt {
                 global_id: gid.to_string(),
                 lightcraft_id: found.lightcraft_id.clone(),
@@ -1500,7 +1582,7 @@ fn plan_photos(
             match input.live.as_ref().and_then(|live| live.photos.get(gid)) {
                 Some(live) => {
                     let (changes, recorded) =
-                        reconcile(&old, &new, live, p.lightroom_id, &mut out.conflicts);
+                        reconcile(&old, &new, live, p.lightroom_id, forced, &mut out.conflicts);
                     out.recorded.insert(gid.to_string(), recorded);
                     changes
                 }
@@ -1541,7 +1623,7 @@ fn plan_photos(
                 state.photo(gid),
                 edited,
                 develop,
-                input.overwrite_develop,
+                input.overwrite_develop || forced,
                 out,
             );
         }
@@ -1581,7 +1663,14 @@ pub(crate) fn plan_adopted(
         }
         ExistingChoice::Develop | ExistingChoice::DevelopIfEmpty => {
             areas.mask(&mut new, &base);
-            reconcile(&base, &new, live, photo.lightroom_id, &mut out.conflicts)
+            reconcile(
+                &base,
+                &new,
+                live,
+                photo.lightroom_id,
+                false,
+                &mut out.conflicts,
+            )
         }
     };
     out.recorded.insert(global_id.to_string(), recorded);
@@ -1626,8 +1715,14 @@ pub(crate) fn import_candidates<'a>(
             by_gid.entry(gid).or_insert(p);
         }
     }
+    let selected = selected_ids(input, state);
     by_gid
         .into_iter()
+        .filter(|(_, p)| {
+            selected
+                .as_ref()
+                .is_none_or(|ids| ids.contains(&p.lightroom_id))
+        })
         .filter(|(gid, p)| {
             state.photo(gid).is_none() && p.master.is_none() && p.path.to_str().is_some()
         })
@@ -2011,6 +2106,13 @@ fn plan_removed_and_moved(input: &WriteInput, state: &State, out: &mut Plan) {
     }
     for (global_id, entry) in state.photos() {
         match present.get(global_id) {
+            // A limited run says nothing about other photos.
+            None if out.selected.is_some() => {}
+            Some(photo)
+                if out
+                    .selected
+                    .as_ref()
+                    .is_some_and(|ids| !ids.contains(&photo.lightroom_id)) => {}
             None => {
                 out.removed_gids.insert(global_id.to_string());
                 out.removed_photos.push(RemovedPhoto {
@@ -2068,6 +2170,7 @@ fn plan_stacks(input: &WriteInput, state: &State, out: &mut Plan) {
     // than half-written: grouping it would merge or steal the shared photo in
     // LightCraft, leaving the earlier stack incomplete.
     let mut used: BTreeSet<String> = BTreeSet::new();
+    let selected = selected_gids(input, out);
     for s in by_id.values() {
         let mut gids: Vec<String> = Vec::new();
         for member in &s.members {
@@ -2077,7 +2180,13 @@ fn plan_stacks(input: &WriteInput, state: &State, out: &mut Plan) {
                 gids.push((*gid).to_string());
             }
         }
+        // A limited run reports and groups only the stacks of its photos.
+        let mine = |g: &str| selected.as_ref().is_none_or(|s| s.contains(g));
+        let relevant = selected.is_none() || gids.iter().any(|g| mine(g));
         if gids.len() < 2 {
+            if selected.as_ref().is_some_and(|_| !relevant) {
+                continue;
+            }
             out.stack_skips.push(
                 Skipped::new(
                     SkipCode::TooFewPhotos,
@@ -2091,6 +2200,9 @@ fn plan_stacks(input: &WriteInput, state: &State, out: &mut Plan) {
             continue;
         }
         if let Some(shared) = gids.iter().find(|g| used.contains(*g)) {
+            if !relevant {
+                continue;
+            }
             // Named by its Lightroom id, like every other reason.
             let photo = s
                 .members
@@ -2113,9 +2225,20 @@ fn plan_stacks(input: &WriteInput, state: &State, out: &mut Plan) {
             .stack(s.lightroom_id)
             .map(|e| e.members.as_slice())
             .unwrap_or_default();
-        out.stack_members_removed += recorded.iter().filter(|g| !gids.contains(g)).count();
         for g in &gids {
             used.insert(g.clone());
+        }
+        if !relevant {
+            continue;
+        }
+        out.stack_members_removed += recorded.iter().filter(|g| !gids.contains(g)).count();
+        // Members the library does not have yet cannot be grouped; a later
+        // full run adds them.
+        if selected.is_some() {
+            gids.retain(|g| mine(g) || state.photo(g).is_some());
+            if gids.len() < 2 {
+                continue;
+            }
         }
         if state.stack(s.lightroom_id).is_some() && same_members(recorded, &gids) {
             out.stacks_known += 1;
@@ -2181,6 +2304,28 @@ fn plan_collections(input: &WriteInput, state: &State, out: &mut Plan) {
             c.lightroom_id,
         )
     });
+    let selected = selected_gids(input, out);
+    let global_ids = global_ids(input);
+    // A limited run creates only the albums its photos go into, with the
+    // folders above them.
+    if let Some(selected) = &selected {
+        let needed: BTreeSet<i64> = by_id
+            .values()
+            .filter(|c| {
+                c.kind == CollectionKind::Album
+                    && c.members
+                        .iter()
+                        .any(|m| global_ids.get(m).is_some_and(|g| selected.contains(g)))
+            })
+            .flat_map(|c| {
+                std::iter::successors(Some(c.lightroom_id), |id| {
+                    by_id.get(id).and_then(|c| c.parent)
+                })
+                .take(by_id.len())
+            })
+            .collect();
+        new.retain(|c| needed.contains(&c.lightroom_id));
+    }
     for c in new {
         out.steps.push(Step::CreateAlbum {
             collection_id: c.lightroom_id,
@@ -2188,7 +2333,7 @@ fn plan_collections(input: &WriteInput, state: &State, out: &mut Plan) {
         });
     }
 
-    let global_ids = global_ids(input);
+    let mine = |g: &str| selected.as_ref().is_none_or(|s| s.contains(g));
     for c in by_id.values() {
         if c.kind != CollectionKind::Album {
             continue;
@@ -2201,6 +2346,10 @@ fn plan_collections(input: &WriteInput, state: &State, out: &mut Plan) {
                         wanted.push((*gid).to_string());
                     }
                 }
+                None if out
+                    .selected
+                    .as_ref()
+                    .is_some_and(|ids| !ids.contains(member)) => {}
                 None => out.member_skips.push(
                     Skipped::new(
                         SkipCode::NoGlobalId,
@@ -2219,12 +2368,12 @@ fn plan_collections(input: &WriteInput, state: &State, out: &mut Plan) {
             .unwrap_or_default();
         let add: Vec<String> = wanted
             .iter()
-            .filter(|g| !recorded.contains(g))
+            .filter(|g| !recorded.contains(g) && mine(g))
             .cloned()
             .collect();
         let remove: Vec<String> = recorded
             .iter()
-            .filter(|g| !wanted.contains(g))
+            .filter(|g| !wanted.contains(g) && mine(g))
             .cloned()
             .collect();
         if !add.is_empty() {
@@ -2356,6 +2505,7 @@ fn reconcile(
     new: &PhotoFields,
     live: &LivePhoto,
     photo: i64,
+    force: bool,
     conflicts: &mut Vec<Conflict>,
 ) -> (Vec<(&'static str, Value)>, PhotoFields) {
     let mut changes = Vec::new();
@@ -2369,8 +2519,13 @@ fn reconcile(
         })
     };
     let shown = |value: &Option<String>| value.clone().unwrap_or_default();
+    // Forced, the Lightroom value wins a conflict.
+    let resolve = |decision: Decision| match decision {
+        Decision::Conflict if force => Decision::Write,
+        other => other,
+    };
 
-    let decision = decide(&old.rating, &new.rating, &live.rating);
+    let decision = resolve(decide(&old.rating, &new.rating, &live.rating));
     if decision == Decision::Write {
         changes.push(("photo.rate", json!({"rating": new.rating})));
     }
@@ -2380,7 +2535,7 @@ fn reconcile(
         recorded.rating = new.rating;
     }
 
-    let decision = decide(&old.flag, &new.flag, &live.flag);
+    let decision = resolve(decide(&old.flag, &new.flag, &live.flag));
     if decision == Decision::Write {
         changes.push(("photo.flag", json!({"flag": new.flag})));
     }
@@ -2390,7 +2545,7 @@ fn reconcile(
         recorded.flag = new.flag.clone();
     }
 
-    let decision = decide(&old.label, &new.label, &live.label);
+    let decision = resolve(decide(&old.label, &new.label, &live.label));
     if decision == Decision::Write {
         let label = new.label.as_deref().unwrap_or("none");
         changes.push(("photo.label", json!({"label": label})));
@@ -2404,7 +2559,7 @@ fn reconcile(
     let mut meta = Map::new();
     macro_rules! text_field {
         ($field:ident, $name:literal) => {{
-            let decision = decide(&old.$field, &new.$field, &live.$field);
+            let decision = resolve(decide(&old.$field, &new.$field, &live.$field));
             match decision {
                 Decision::Write => {
                     meta.insert(

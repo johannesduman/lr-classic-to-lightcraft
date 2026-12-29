@@ -31,7 +31,7 @@ Cargo workspace, edition 2024, MSRV 1.89.0, licence MIT OR Apache-2.0.
 | Crate | Role |
 | --- | --- |
 | `crates/lr-reader` | Reads a catalog into the model: `catalog.rs` (open, version and schema checks), `folders`, `photos`, `originals` (file existence, iCloud-only “dataless” files), `keywords`, `collections`, `smart` (rule parser), `stacks`, `xmp` (titles), `develop` (Lua settings parser and mapping) |
-| `crates/model` | Neutral data model, skip codes (`skip.rs`), develop model, label sets, mapping file format |
+| `crates/model` | Neutral data model (package `lr2lc-model`, imported as `model`), skip codes (`skip.rs`), develop model, label sets, mapping file format |
 | `crates/lc-writer` | Writes to LightCraft: `control.rs` (port client), `plan.rs` (commands per photo), `apply.rs` (execution, re-sync), `live.rs` (reads the library state), `existing.rs` (check before writing: `importPreview`, removed and trashed photos, choices), `rollback.rs` (Cancel), `state.rs` (mapping file `<library>.lr2lc.json`), `albums`, `smart` |
 | `crates/lr2lc-core` | Conversion core shared by CLI and GUI, prints nothing: `job.rs` (`Job`, `prepare`, `check_library`, `finish`, `RunError`), `dry_run.rs`, `writer.rs`, `output.rs` (summary, `report.json`), `report_file.rs`, `labels.rs` |
 | `crates/lr2lc-gui` | Desktop window (egui, Rust 1.95): `app.rs` (state, top/status bar, events), `transfer.rs`, `running.rs`, `log_view.rs`, `host.rs` (`Host` trait, `StandaloneHost`), `run.rs` (worker thread; waits for the answer to the question before writing), `existing.rs` (that question window), `history.rs`, `theme.rs` (tokens, Inter), `icons.rs`, `widgets.rs`; renderings: `LR2LC_RENDER_DIR=dir cargo test -p lr2lc-gui --test window render_screens -- --ignored` |
@@ -80,6 +80,7 @@ CI (`.github/workflows/ci.yml`) runs the same on Ubuntu, macOS, Windows and MSRV
 | `ROADMAP.md` | Milestones and what is planned |
 | `CHANGELOG.md` | Changes per release |
 | `docs/report-format.md` | Contract of `report.json` |
+| `docs/advisories.md` | Dependency advisories and why some stay open |
 | `docs/release-checklist.md` | Steps for a release |
 | `docs/research/` | LightCraft and Lightroom findings (schema, control port, develop mapping, smart collections, label names, assumptions) |
 | `docs/ci-proposal.md` | Background of the CI setup |

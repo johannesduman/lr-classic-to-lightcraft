@@ -15,7 +15,7 @@ use crate::{log_view, running, transfer};
 use chrono::{DateTime, Local};
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
 use lr2lc_core::probe::Probe;
-use lr2lc_core::{ErrorKind, Phase};
+use lr2lc_core::{ErrorKind, Job, Phase, PhotoSelector};
 use model::{Stage, Status};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -520,13 +520,52 @@ impl App {
 
     /// Starts a dry run or a transfer.
     pub fn start(&mut self, host: &mut dyn Host, apply: bool) {
-        let job = match self.settings.job(apply) {
-            Ok(job) => job,
-            Err(invalid) => {
-                self.problem = Some(invalid.text());
-                return;
+        match self.settings.job(apply) {
+            Ok(job) => self.start_job(host, job),
+            Err(invalid) => self.problem = Some(invalid.text()),
+        }
+    }
+
+    /// Why the run shown in the Log cannot be repeated for one of its
+    /// photos now; `None` when it can.
+    pub fn photo_run_blocked(&self) -> Option<&'static str> {
+        if self.is_running() {
+            return Some("A run is in progress.");
+        }
+        let shown = self.log.shown.as_deref();
+        let record = self
+            .log
+            .records
+            .iter()
+            .find(|r| Some(r.id.as_str()) == shown);
+        match record {
+            Some(r) if r.catalog == self.settings.catalog && r.library == self.settings.library => {
+                None
             }
-        };
+            _ => Some("This run used another catalog or library than the one selected now."),
+        }
+    }
+
+    /// Transfers one photo of the shown run, with the current settings;
+    /// with `overwrite` its Lightroom state wins over LightCraft's.
+    pub fn start_photo(&mut self, host: &mut dyn Host, photo: i64, overwrite: bool) {
+        if self.photo_run_blocked().is_some() {
+            return;
+        }
+        match self.settings.job(true) {
+            Ok(mut job) => {
+                job.photos = vec![PhotoSelector::Id(photo)];
+                if overwrite {
+                    job.overwrite_photos = job.photos.clone();
+                }
+                self.start_job(host, job);
+            }
+            Err(invalid) => self.problem = Some(invalid.text()),
+        }
+    }
+
+    fn start_job(&mut self, host: &mut dyn Host, job: Job) {
+        let apply = job.apply;
         self.problem = None;
         self.run = Some(RunState {
             kind: if apply { Kind::Transfer } else { Kind::DryRun },

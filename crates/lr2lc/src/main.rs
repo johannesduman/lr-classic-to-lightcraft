@@ -116,6 +116,8 @@ fn run(options: &RunOptions, labels: &LabelMode, targets: &Targets) -> Result<()
         anonymize: options.anonymize,
         existing: ExistingDecisions::all(options.existing),
         removed: RemovedDecisions::all(options.removed),
+        photos: options.photos.clone(),
+        overwrite_photos: options.overwrite_photos.clone(),
     };
     let prepared = prepare(&job, &mut NoProgress)?;
     if let (Some(target), Some(given)) = (&targets.script, &options.script) {
@@ -163,6 +165,8 @@ mod tests {
             anonymize: false,
             existing: Default::default(),
             removed: Default::default(),
+            photos: Vec::new(),
+            overwrite_photos: Vec::new(),
         }
     }
 
