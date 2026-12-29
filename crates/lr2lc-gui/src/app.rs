@@ -124,6 +124,10 @@ pub struct LogState {
     pub copied: bool,
     pub saved: Option<Result<PathBuf, String>>,
     pub anonymize_save: bool,
+    /// The run whose deletion waits for confirmation.
+    pub confirm_delete: Option<String>,
+    /// Why a run could not be deleted.
+    pub delete_failed: Option<String>,
     /// The search field's id, to leave arrow keys to it while it has focus.
     pub search_id: Option<egui::Id>,
     /// The entries that pass the filters and, when grouped, their photos;
@@ -460,6 +464,24 @@ impl App {
         }
     }
 
+    /// Removes run `id` with its reports from the history and shows the
+    /// newest of the others.
+    pub fn delete_run(&mut self, id: &str) {
+        self.log.confirm_delete = None;
+        self.log.delete_failed = None;
+        if let Some(history) = &self.history
+            && let Err(e) = history.remove(id)
+        {
+            self.log.delete_failed = Some(e.to_string());
+            return;
+        }
+        self.log.records.retain(|r| r.id != id);
+        match self.log.records.first().map(|r| r.id.clone()) {
+            Some(next) => self.show_run(&next),
+            None => self.show_report("", LogData::default(), String::new(), String::new()),
+        }
+    }
+
     /// Shows run `id` in the Log.
     pub fn show_run(&mut self, id: &str) {
         let read = |anonymized: bool| {
@@ -516,6 +538,9 @@ impl App {
         self.log.cached_for = None;
         self.log.copied = false;
         self.log.saved = None;
+        // The list may be drawn later in this frame: its row numbers must
+        // be those of the new report.
+        self.log.refresh();
     }
 
     /// Starts a dry run or a transfer.
@@ -567,6 +592,8 @@ impl App {
     fn start_job(&mut self, host: &mut dyn Host, job: Job) {
         let apply = job.apply;
         self.problem = None;
+        self.history_failed
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         self.run = Some(RunState {
             kind: if apply { Kind::Transfer } else { Kind::DryRun },
             started: Local::now(),

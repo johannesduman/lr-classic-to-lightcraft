@@ -110,11 +110,30 @@ impl History {
             let _ = std::fs::remove_file(self.report_file(&old.id));
             let _ = std::fs::remove_file(self.report_file(&format!("{}-anonymized", old.id)));
         }
-        let text = serde_json::to_string_pretty(&records).map_err(std::io::Error::other)?;
+        self.write_index(&records)
+    }
+
+    fn write_index(&self, records: &[Record]) -> std::io::Result<()> {
+        let text = serde_json::to_string_pretty(records).map_err(std::io::Error::other)?;
         // Written beside and renamed, so a crash never leaves half an index.
         let tmp = self.dir.join("index.json.tmp");
         std::fs::write(&tmp, text)?;
         std::fs::rename(tmp, self.index_file())
+    }
+
+    /// Removes run `id` from the index, with its reports.
+    pub fn remove(&self, id: &str) -> std::io::Result<()> {
+        // The reports hold names and paths: they go first, so a failure
+        // never leaves one behind without an entry.
+        for name in [id.to_owned(), format!("{id}-anonymized")] {
+            match std::fs::remove_file(self.report_file(&name)) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+        let mut records = self.list();
+        records.retain(|r| r.id != id);
+        self.write_index(&records)
     }
 
     /// The report of run `id`.
@@ -180,6 +199,21 @@ mod tests {
         assert_eq!(history.anonymized("a").as_deref(), Some("{}"));
         assert_eq!(record("a", 100).duration(), "0:41");
         assert!(history.report("../../etc").is_none());
+    }
+
+    #[test]
+    fn a_removed_run_takes_its_reports_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let history = History::new(dir.path().join("runs"));
+        history.add(&record("a", 100), "{}", "{}").unwrap();
+        history.add(&record("b", 200), "{}", "{}").unwrap();
+        history.remove("a").unwrap();
+        let ids: Vec<String> = history.list().into_iter().map(|r| r.id).collect();
+        assert_eq!(ids, ["b"]);
+        assert!(history.report("a").is_none());
+        assert!(history.anonymized("a").is_none());
+        assert!(history.report("b").is_some());
+        history.remove("a").unwrap();
     }
 
     #[test]

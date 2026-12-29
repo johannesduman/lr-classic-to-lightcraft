@@ -53,9 +53,8 @@ fn main() -> eframe::Result {
         "lr2lc",
         options,
         Box::new(move |cc| {
-            // Fonts and both themes are set before the first frame, so the
-            // window never shows the wrong theme.
-            theme::install_fonts(&cc.egui_ctx);
+            // Both themes are set before the first frame, so the window
+            // never shows the wrong one; `App::ui` installs the fonts.
             theme::apply(&cc.egui_ctx, settings.theme);
             Ok(Box::new(Window {
                 app: App::new(settings, history),

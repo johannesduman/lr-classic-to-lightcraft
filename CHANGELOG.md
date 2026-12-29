@@ -13,11 +13,15 @@ The first release is 0.1.0.
   `--overwrite-photo ID` lets their Lightroom state win over changes made in
   LightCraft. In the desktop window, **Retry this photo** and **Overwrite
   with Lightroom state** in the Log now work.
+- Desktop window: a run can be deleted from the history, with its report.
 
 ### Fixed
 
 - Empty lens blur, point colour, red eye and filter entries, which Lightroom
   stores for unused tools, are no longer reported as unmapped develop fields.
+- Desktop window: a run that could not be saved to the history is said in the
+  Log instead of vanishing silently; `gui.json` no longer collects an empty
+  path-mapping entry for every catalog shown.
 
 ### Security
 

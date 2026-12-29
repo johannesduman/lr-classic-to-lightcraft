@@ -66,7 +66,7 @@ cargo run --release -p lr2lc-gui   # needs Rust 1.95 or later
   text, with details per entry. Runs are kept in the app's data folder
   (`~/Library/Application Support/lr2lc/runs` on macOS); **Save
   report.json** saves the report with names or, with **Anonymized**,
-  without them.
+  without them. **Delete run** removes a run and its report, after asking.
 
 The theme follows the system and can be switched in the top bar. The
 window uses the Inter font (SIL Open Font License, see
