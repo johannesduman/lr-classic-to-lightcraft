@@ -33,6 +33,11 @@ sliders, and found these gaps. Done (see [CHANGELOG.md](CHANGELOG.md)):
 - Report every unmapped development field with a photo count (#7)
 - Handle the control port's idle-close notice (#8)
 
+## 0.2.1 – ready-to-run programs
+
+- Programs for macOS, Linux and Windows on the release page
+- The report no longer quotes catalog text (#43)
+
 ## 0.3.0 – development settings, part 2
 
 - White balance temperature and tint, using the scale LightCraft reports
