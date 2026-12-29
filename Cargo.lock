@@ -1660,7 +1660,7 @@ name = "lc-writer"
 version = "0.2.1"
 dependencies = [
  "lc-test-support",
- "model",
+ "lr2lc-model",
  "serde",
  "serde_json",
  "tempfile",
@@ -1756,8 +1756,8 @@ name = "lr-reader"
 version = "0.2.1"
 dependencies = [
  "flate2",
+ "lr2lc-model",
  "lrcat-fixtures",
- "model",
  "rusqlite",
  "sha2",
  "tempfile",
@@ -1772,8 +1772,8 @@ dependencies = [
  "lc-test-support",
  "lc-writer",
  "lr2lc-core",
+ "lr2lc-model",
  "lrcat-fixtures",
- "model",
  "serde_json",
  "tempfile",
 ]
@@ -1786,8 +1786,8 @@ dependencies = [
  "lc-test-support",
  "lc-writer",
  "lr-reader",
+ "lr2lc-model",
  "lrcat-fixtures",
- "model",
  "serde",
  "serde_json",
  "tempfile",
@@ -1805,13 +1805,17 @@ dependencies = [
  "image",
  "lc-test-support",
  "lr2lc-core",
+ "lr2lc-model",
  "lrcat-fixtures",
- "model",
  "rfd",
  "serde",
  "serde_json",
  "tempfile",
 ]
+
+[[package]]
+name = "lr2lc-model"
+version = "0.2.1"
 
 [[package]]
 name = "lrcat-fixtures"
@@ -1865,10 +1869,6 @@ dependencies = [
  "adler2",
  "simd-adler32",
 ]
-
-[[package]]
-name = "model"
-version = "0.2.1"
 
 [[package]]
 name = "moxcms"
