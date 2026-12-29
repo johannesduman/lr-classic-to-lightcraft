@@ -12,6 +12,12 @@ The first release is 0.1.0.
 - Empty lens blur, point colour, red eye and filter entries, which Lightroom
   stores for unused tools, are no longer reported as unmapped develop fields.
 
+### Security
+
+- Desktop window on Linux: update `zbus` to 5.19.1 (RUSTSEC-2026-0724, a
+  single D-Bus message could cut the program off from the bus) and `rustix`
+  to 1.1.7 (RUSTSEC-2026-0486).
+
 ## [0.2.1] - 2026-12-29
 
 Ready-to-run programs and a privacy fix for the report.
