@@ -24,8 +24,8 @@ pub mod report_file;
 pub mod writer;
 
 pub use job::{
-    ErrorKind, Finished, Job, Prepared, RunError, check_library, check_library_with, finish,
-    finish_with, prepare,
+    ErrorKind, Finished, Job, PhotoSelector, Prepared, RunError, check_library, check_library_with,
+    finish, finish_with, prepare,
 };
 /// Re-exported so a front end needs no direct dependency on lc-writer to
 /// write through its own [`CommandSink`].

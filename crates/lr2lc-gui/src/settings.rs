@@ -250,6 +250,8 @@ impl Settings {
             // Without the question in the window: the safe default.
             existing: Default::default(),
             removed: Default::default(),
+            photos: Vec::new(),
+            overwrite_photos: Vec::new(),
         })
     }
 }

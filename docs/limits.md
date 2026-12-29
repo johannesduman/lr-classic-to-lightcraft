@@ -111,9 +111,6 @@ Window
 
 - The per-photo list of photos LightCraft already has shows LightCraft's
   values (stars, edited or not), not Lightroom's.
-- **Retry this photo** and **Overwrite with Lightroom state** are disabled
-  until lr2lc can run a single photo
-  ([#36](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/36)).
 - No pause; the spinner ignores the system's reduced-motion setting; some
   labels and info marks are not reachable by keyboard or screen reader
   ([#45](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/45)).

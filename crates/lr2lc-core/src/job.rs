@@ -53,6 +53,71 @@ pub struct Job {
     /// What happens to recorded photos deleted in LightCraft (default for
     /// all: `reimport`; a front end may set a choice per photo).
     pub removed: RemovedDecisions,
+    /// Run only these photos; empty runs the whole catalog.
+    pub photos: Vec<PhotoSelector>,
+    /// Photos whose Lightroom values and development settings win over
+    /// changes made in LightCraft.
+    pub overwrite_photos: Vec<PhotoSelector>,
+}
+
+/// One photo of the catalog, as a front end or the command line names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PhotoSelector {
+    /// The Lightroom id, the number the report uses (`photo 7`).
+    Id(i64),
+    /// Lightroom's global id.
+    GlobalId(String),
+}
+
+impl From<&str> for PhotoSelector {
+    fn from(text: &str) -> Self {
+        text.parse().map_or_else(
+            |_| PhotoSelector::GlobalId(text.to_owned()),
+            PhotoSelector::Id,
+        )
+    }
+}
+
+impl fmt::Display for PhotoSelector {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PhotoSelector::Id(id) => write!(f, "{id}"),
+            PhotoSelector::GlobalId(gid) => f.write_str(gid),
+        }
+    }
+}
+
+/// The Lightroom ids `selectors` name. A photo the reader skipped counts as
+/// known (by its id), so the run reports why it was skipped; one the catalog
+/// does not hold is an error.
+fn resolve(
+    selectors: &[PhotoSelector],
+    input: &WriteInput,
+    outcome: &Outcome,
+) -> Result<BTreeSet<i64>, RunError> {
+    selectors
+        .iter()
+        .map(|selector| {
+            let found = match selector {
+                PhotoSelector::Id(id) => (input.photos.iter().any(|p| p.lightroom_id == *id)
+                    || outcome
+                        .photos
+                        .skipped_items()
+                        .iter()
+                        .any(|s| s.subject == model::Subject::Photo(*id)))
+                .then_some(*id),
+                PhotoSelector::GlobalId(gid) => input
+                    .photos
+                    .iter()
+                    .find(|p| p.global_id.as_deref() == Some(gid.as_str()))
+                    .map(|p| p.lightroom_id),
+            };
+            found.ok_or_else(|| RunError {
+                kind: ErrorKind::Photo,
+                message: format!("no photo {selector} in the catalog"),
+            })
+        })
+        .collect()
 }
 
 impl Job {
@@ -67,6 +132,8 @@ impl Job {
 pub enum ErrorKind {
     /// The catalog cannot be opened or read.
     Catalog,
+    /// A selected photo is not in the catalog.
+    Photo,
     /// The mapping file of the library cannot be read.
     MappingFile,
     /// The catalog changed while it was read or written; is Lightroom running?
@@ -138,6 +205,10 @@ pub fn prepare(job: &Job, progress: &mut dyn Progress) -> Result<Prepared, RunEr
     let mut input = writer::input(std::mem::take(&mut outcome.converted));
     input.overwrite_develop = job.overwrite_develop;
     input.areas = job.areas;
+    input.overwrite_photos = resolve(&job.overwrite_photos, &input, &outcome)?;
+    if !job.photos.is_empty() {
+        input.only = Some(resolve(&job.photos, &input, &outcome)?);
+    }
     let state = writer::load_state(job.library.as_deref())
         .map_err(|e| RunError::new(ErrorKind::MappingFile, &e))?;
     // Without a connection the library's own keywords are unknown; the
@@ -254,6 +325,8 @@ pub struct Finished {
     journal: Option<lc_writer::rollback::Journal>,
     /// What taking the run back did.
     pub rollback: Option<lc_writer::rollback::RollbackSummary>,
+    /// The photos the run covered.
+    total: usize,
     dry_run: bool,
     anonymize: bool,
     not_selected: Vec<&'static str>,
@@ -418,11 +491,25 @@ fn finish_by(
             not_selected.join(", ")
         )
     };
-    let pc = log.photo_counts(outcome.photos.read_count());
+    let total = plan
+        .selected
+        .as_ref()
+        .map_or(outcome.photos.read_count(), BTreeSet::len);
+    let pc = log.photo_counts(total);
     let _ = writeln!(
         writer_summary,
-        "photos: {} in the catalog, transferred {}, unchanged {}, skipped {}, conflict {}, error {}",
-        pc.total, pc.transferred, pc.unchanged, pc.skipped, pc.conflict, pc.error
+        "photos: {} {}, transferred {}, unchanged {}, skipped {}, conflict {}, error {}",
+        pc.total,
+        if plan.selected.is_some() {
+            format!("selected of {}", outcome.photos.read_count())
+        } else {
+            "in the catalog".to_owned()
+        },
+        pc.transferred,
+        pc.unchanged,
+        pc.skipped,
+        pc.conflict,
+        pc.error
     );
     let _ = writeln!(
         writer_summary,
@@ -446,6 +533,7 @@ fn finish_by(
         timing,
         journal,
         rollback: None,
+        total,
         dry_run: !job.apply,
         anonymize: job.anonymize,
         not_selected,
@@ -511,7 +599,7 @@ impl Finished {
             &self.timing,
             Some(output::LogJson {
                 anonymized: anonymize,
-                photo_counts: self.log.photo_counts(self.outcome.photos.read_count()),
+                photo_counts: self.log.photo_counts(self.total),
                 entry_counts: log::counts(&self.log.entries),
                 entries: &entries,
                 rollback: self.rollback.as_ref().map(|r| output::RollbackJson {

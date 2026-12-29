@@ -11,9 +11,6 @@ use crate::widgets::{caps, card, chip, divider, secondary, status_color, status_
 use egui::{Align, CornerRadius, Frame, Key, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
 use model::Status;
 
-/// Where the per-photo actions are tracked.
-const SINGLE_PHOTO_ISSUE: &str = "Not available yet: lr2lc cannot run a single photo (issue #36).";
-
 pub fn ui(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
     if app.log.records.is_empty() {
         card(ui, t, Some("Log"), |ui| {
@@ -35,7 +32,7 @@ pub fn ui(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
             filters(app, ui, host, t);
             entries(app, ui, t);
         }
-        _ => details(app, ui, t),
+        _ => details(app, ui, host, t),
     });
 }
 
@@ -638,7 +635,7 @@ fn photo_details(app: &mut App, ui: &mut Ui, t: &Tokens, photo: i64) {
     });
 }
 
-fn details(app: &mut App, ui: &mut Ui, t: &Tokens) {
+fn details(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
     if app.log.group_by_photo
         && let Some(photo) = app.log.selected_photo
     {
@@ -749,13 +746,21 @@ fn details(app: &mut App, ui: &mut Ui, t: &Tokens) {
                     );
                 });
             ui.horizontal_wrapped(|ui| {
-                if row.status == Status::Error {
-                    crate::widgets::primary(ui, t, "Retry this photo", false, 0.0)
-                        .on_disabled_hover_text(SINGLE_PHOTO_ISSUE);
-                }
-                if row.status == Status::Conflict {
-                    crate::widgets::primary(ui, t, "Overwrite with Lightroom state", false, 0.0)
-                        .on_disabled_hover_text(SINGLE_PHOTO_ISSUE);
+                let action = match row.status {
+                    Status::Error => Some(("Retry this photo", false)),
+                    Status::Conflict => Some(("Overwrite with Lightroom state", true)),
+                    _ => None,
+                };
+                if let (Some((label, overwrite)), Some(photo)) = (action, row.photo) {
+                    let blocked = app.photo_run_blocked();
+                    let button = crate::widgets::primary(ui, t, label, blocked.is_none(), 0.0);
+                    match blocked {
+                        Some(why) => {
+                            button.on_disabled_hover_text(why);
+                        }
+                        None if button.clicked() => app.start_photo(host, photo, overwrite),
+                        None => {}
+                    }
                 }
                 if secondary(
                     ui,
@@ -775,9 +780,12 @@ fn details(app: &mut App, ui: &mut Ui, t: &Tokens) {
                     app.log.copied = true;
                 }
             });
-            if matches!(row.status, Status::Error | Status::Conflict) {
+            if matches!(row.status, Status::Error | Status::Conflict)
+                && row.photo.is_some()
+                && let Some(why) = app.photo_run_blocked()
+            {
                 ui.label(
-                    RichText::new(SINGLE_PHOTO_ISSUE)
+                    RichText::new(why)
                         .font(font(12.0, None))
                         .color(t.text_muted),
                 );

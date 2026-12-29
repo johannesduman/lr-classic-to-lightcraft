@@ -1,7 +1,7 @@
 //! Command-line argument parsing.
 
 use lr2lc_core::labels::LabelChoice;
-use lr2lc_core::{Areas, ExistingChoice, RemovedChoice};
+use lr2lc_core::{Areas, ExistingChoice, PhotoSelector, RemovedChoice};
 use model::{PathMapping, PathMappings};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -40,6 +40,14 @@ Options:
   --overwrite-develop
                    Also rewrite the development settings of known photos
                    that changed in Lightroom (default: left alone)
+  --photo ID       Run only this photo (repeatable): its import, fields,
+                   development and its album, stack and Quick Collection
+                   memberships. ID is the Lightroom id the report shows
+                   (\"photo 7\") or Lightroom's global id
+  --overwrite-photo ID
+                   For this photo (repeatable), let the Lightroom values
+                   and development settings win over changes made in
+                   LightCraft
   --existing CHOICE
                    What to do with photos LightCraft already has but lr2lc
                    did not write (checked with --apply before writing):
@@ -58,7 +66,7 @@ Options:
   -h, --help       Print this help
   -V, --version    Print the version
 
-Every option except --map may be given at most once; repeating one ends
+Every option except --map, --photo and --overwrite-photo may be given at most once; repeating one ends
 with exit code 2. --report and --script must not name the same file.";
 
 /// What the user asked for.
@@ -94,6 +102,10 @@ pub struct RunOptions {
     pub existing: ExistingChoice,
     /// What happens to written photos deleted in LightCraft (`--removed`).
     pub removed: RemovedChoice,
+    /// The photos to run (`--photo`); empty runs the whole catalog.
+    pub photos: Vec<PhotoSelector>,
+    /// Photos whose Lightroom state wins (`--overwrite-photo`).
+    pub overwrite_photos: Vec<PhotoSelector>,
 }
 
 /// The default control port of the LightCraft app.
@@ -117,6 +129,8 @@ pub fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, 
     let mut anonymize = false;
     let mut existing: Option<ExistingChoice> = None;
     let mut removed: Option<RemovedChoice> = None;
+    let mut photos = Vec::new();
+    let mut overwrite_photos = Vec::new();
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("-h" | "--help") => return Ok(Command::Help),
@@ -165,6 +179,20 @@ pub fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, 
                 let value = args.next().ok_or("--skip needs a list of areas")?;
                 let list = value.to_str().ok_or("--skip value is not valid UTF-8")?;
                 areas = Some(Areas::skipping(list).map_err(|e| format!("--skip: {e}"))?);
+            }
+            Some(flag @ ("--photo" | "--overwrite-photo")) => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| format!("{flag} needs a photo id"))?;
+                let value = value
+                    .to_str()
+                    .filter(|v| !v.trim().is_empty())
+                    .ok_or_else(|| format!("{flag} needs a photo id"))?;
+                if flag == "--photo" {
+                    photos.push(PhotoSelector::from(value));
+                } else {
+                    overwrite_photos.push(PhotoSelector::from(value));
+                }
             }
             Some("--existing") => {
                 if existing.is_some() {
@@ -238,6 +266,8 @@ pub fn parse_args<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command, 
         anonymize,
         existing: existing.unwrap_or_default(),
         removed: removed.unwrap_or_default(),
+        photos,
+        overwrite_photos,
     })))
 }
 

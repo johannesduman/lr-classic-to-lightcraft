@@ -72,8 +72,13 @@ The theme follows the system and can be switched in the top bar. The
 window uses the Inter font (SIL Open Font License, see
 `crates/lr2lc-gui/assets/fonts`).
 
-Not available yet: **Retry this photo** and **Overwrite with Lightroom
-state** in the Log are disabled until lr2lc can run a single photo
-([#36](https://github.com/johannesduman/lr-classic-to-lightcraft/issues/36)). There is no
+**Retry this photo** (on an error) and **Overwrite with Lightroom state**
+(on a conflict) in the Log run that one photo again, with the current
+settings, like [`--photo`](usage.md#--photo-id-and---overwrite-photo-id).
+The run writes to LightCraft and appears in the history. Both buttons are
+off while a run is in progress, and for a run of another catalog or library
+than the one selected now.
+
+There is no
 pause, and the spinner does not follow the system's reduced-motion
 setting.
