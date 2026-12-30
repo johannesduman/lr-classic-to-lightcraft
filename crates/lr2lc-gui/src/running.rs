@@ -199,7 +199,9 @@ pub fn ui(app: &mut App, ui: &mut Ui, host: &mut dyn Host, t: &Tokens) {
                     let fill = if stopped { t.conflict } else { t.ok };
                     bar(ui, t, percent / 100.0, 8.0, fill, "Overall progress");
                     // LightCraft answers nothing: most often a dialog is open there.
-                    let quiet = (chrono::Local::now() - run.last_event).num_seconds();
+                    let quiet = jiff::Timestamp::now()
+                        .duration_since(run.last_event)
+                        .as_secs();
                     if !finished && run.writing && quiet >= 15 {
                         ui.horizontal(|ui| {
                             icons::show(ui, Icon::Exclamation, t.conflict, 16.0);
@@ -514,7 +516,7 @@ fn live_log(ui: &mut Ui, t: &Tokens, run: &RunState, action: &mut Option<Action>
                 for (time, row) in &run.tail {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new(time.format("%H:%M:%S").to_string())
+                            RichText::new(time.strftime("%H:%M:%S").to_string())
                                 .monospace()
                                 .color(t.text_muted),
                         );

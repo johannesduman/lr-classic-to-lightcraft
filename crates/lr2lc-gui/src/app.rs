@@ -12,8 +12,8 @@ use crate::run::{Event, RunResult};
 use crate::settings::Settings;
 use crate::theme::{self, MEDIUM, SEMIBOLD, Tokens, font, tokens};
 use crate::{log_view, running, transfer};
-use chrono::{DateTime, Local};
 use egui::{Align, CornerRadius, Frame, Layout, Margin, RichText, Sense, Stroke, Ui, vec2};
+use jiff::{Timestamp, Zoned};
 use lr2lc_core::probe::Probe;
 use lr2lc_core::{ErrorKind, Job, Phase, PhotoSelector};
 use model::{Stage, Status};
@@ -31,7 +31,7 @@ pub enum Tab {
 /// A run in progress or just finished, as the Running screen shows it.
 pub struct RunState {
     pub kind: Kind,
-    pub started: DateTime<Local>,
+    pub started: Zoned,
     pub catalog: String,
     pub library: String,
     /// The reading phase, while reading.
@@ -59,14 +59,14 @@ pub struct RunState {
     /// The photos that had an entry so far.
     pub photos_seen: std::collections::BTreeSet<i64>,
     /// The last entries with their time.
-    pub tail: VecDeque<(DateTime<Local>, Row)>,
+    pub tail: VecDeque<(Zoned, Row)>,
     pub cancelling: bool,
     /// Cancel was pressed; waiting for the confirmation.
     pub confirm_cancel: bool,
     /// The run is being taken back.
     pub rolling_back: bool,
     /// When the run last reported anything.
-    pub last_event: DateTime<Local>,
+    pub last_event: Timestamp,
     finished: bool,
     /// Why the run failed or stopped.
     pub error: Option<(ErrorKind, String)>,
@@ -596,7 +596,7 @@ impl App {
             .store(false, std::sync::atomic::Ordering::Relaxed);
         self.run = Some(RunState {
             kind: if apply { Kind::Transfer } else { Kind::DryRun },
-            started: Local::now(),
+            started: Zoned::now(),
             catalog: self.settings.catalog.clone(),
             library: self.settings.library.clone(),
             reading: None,
@@ -617,7 +617,7 @@ impl App {
             cancelling: false,
             confirm_cancel: false,
             rolling_back: false,
-            last_event: Local::now(),
+            last_event: Timestamp::now(),
             finished: false,
             error: None,
             photo_line: None,
@@ -783,7 +783,7 @@ impl App {
         let Some(run) = &mut self.run else {
             return;
         };
-        run.last_event = Local::now();
+        run.last_event = Timestamp::now();
         match event {
             Event::Phase(Phase::CheckingLibrary, total) => {
                 run.checking_library = true;
@@ -843,7 +843,7 @@ impl App {
                     .or_default()
                     .entry(row.status)
                     .or_insert(0) += 1;
-                run.tail.push_back((Local::now(), row));
+                run.tail.push_back((Zoned::now(), row));
                 while run.tail.len() > 8 {
                     run.tail.pop_front();
                 }
@@ -875,13 +875,13 @@ impl App {
         let cancelled = error
             .as_ref()
             .is_some_and(|(k, _)| *k == ErrorKind::Cancelled);
-        let started = run.started;
+        let started = &run.started;
         let id = new_id(started, &self.log.records);
         let record = Record {
             id: id.clone(),
             kind: run.kind,
-            started: started.timestamp(),
-            finished: Local::now().timestamp(),
+            started: started.timestamp().as_second(),
+            finished: Timestamp::now().as_second(),
             catalog: run.catalog.clone(),
             library: run.library.clone(),
             cancelled,
