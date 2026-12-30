@@ -11,7 +11,7 @@ publish = false
 [dependencies]
 flate2 = "1"
 model = { package = "lr2lc-model", path = "../model" }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 sha2 = "0.11"
 thiserror = "2"
 
