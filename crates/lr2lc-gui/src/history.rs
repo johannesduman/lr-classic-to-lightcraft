@@ -1,7 +1,7 @@
 //! The run history: each run's `report.json` (with names) plus a small index
 //! in the app's data folder. The Log lists runs newest first.
 
-use chrono::{DateTime, Local, TimeZone};
+use jiff::{Timestamp, Zoned, tz::TimeZone};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -39,7 +39,7 @@ impl Record {
         };
         format!(
             "{} · {kind}",
-            local(self.started).format("%-d %b %Y, %H:%M")
+            local(self.started).strftime("%-d %b %Y, %H:%M")
         )
     }
 
@@ -51,11 +51,10 @@ impl Record {
 }
 
 /// The local time of unix seconds `secs`.
-pub fn local(secs: i64) -> DateTime<Local> {
-    Local
-        .timestamp_opt(secs, 0)
-        .single()
-        .unwrap_or_else(Local::now)
+pub fn local(secs: i64) -> Zoned {
+    Timestamp::from_second(secs)
+        .map(|t| t.to_zoned(TimeZone::system()))
+        .unwrap_or_else(|_| Zoned::now())
 }
 
 /// How many runs are kept; older ones are removed with their reports.
@@ -157,8 +156,8 @@ impl History {
 }
 
 /// A new run id from the start time: `20261115-221432-3`.
-pub fn new_id(started: DateTime<Local>, existing: &[Record]) -> String {
-    let base = started.format("%Y%m%d-%H%M%S").to_string();
+pub fn new_id(started: &Zoned, existing: &[Record]) -> String {
+    let base = started.strftime("%Y%m%d-%H%M%S").to_string();
     let mut id = base.clone();
     let mut n = 1;
     while existing.iter().any(|r| r.id == id) {
@@ -235,10 +234,20 @@ mod tests {
     }
 
     #[test]
+    fn times_are_shown_in_local_time() {
+        let t = local(1_700_000_000);
+        assert_eq!(t.timestamp().as_second(), 1_700_000_000);
+        let title = record("a", 1_700_000_000).title();
+        assert!(title.contains("Nov 2023, "), "{title}");
+        assert!(title.ends_with(" · Dry run"), "{title}");
+        assert_eq!(new_id(&t, &[]).len(), "20231114-221320".len());
+    }
+
+    #[test]
     fn ids_are_unique() {
         let t = local(1_700_000_000);
-        let first = new_id(t, &[]);
-        let second = new_id(t, &[record(&first, 0)]);
+        let first = new_id(&t, &[]);
+        let second = new_id(&t, &[record(&first, 0)]);
         assert_ne!(first, second);
         assert!(second.ends_with("-2"));
     }

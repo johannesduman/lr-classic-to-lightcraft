@@ -836,7 +836,7 @@ fn a_quiet_lightcraft_is_pointed_out() {
     h.run_steps(2);
     assert_eq!(h.query_all_by_label("Show LightCraft").count(), 0);
     if let Some(run) = &mut h.state_mut().app.run {
-        run.last_event = chrono::Local::now() - chrono::Duration::seconds(20);
+        run.last_event = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(20);
     }
     h.run_steps(2);
     h.get_by_label("Show LightCraft");

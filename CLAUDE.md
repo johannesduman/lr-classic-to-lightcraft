@@ -59,7 +59,7 @@ CI (`.github/workflows/ci.yml`) runs the same on Ubuntu, macOS, Windows and MSRV
 - Add an entry under `## [Unreleased]` in `CHANGELOG.md` for every user-visible change.
 - Update the user documentation (`docs/usage.md`, `docs/desktop-window.md`, `docs/limits.md`, the short `README.md`) and `docs/report-format.md` when options, output or the report change.
 - Errors via `thiserror` in libraries, `anyhow` in the binary.
-- New dependencies need the maintainer's approval. Approved so far: serde, serde_json, clap, thiserror, anyhow, rusqlite, flate2, chrono, sha2, walkdir, tempfile (tests only).
+- New dependencies need the maintainer's approval. Approved so far: serde, serde_json, clap, thiserror, anyhow, rusqlite, flate2, chrono, jiff, sha2, walkdir, tempfile (tests only).
 - No code is copied from lrcat-extractor (MPL-2.0). Reading it for understanding is fine.
 
 ## LightCraft
